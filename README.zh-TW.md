@@ -8,6 +8,14 @@ Hako 可以把 Google Takeout 匯出的壓縮檔、手機的 DCIM 資料夾，�
 
 詳細步驟請看 [操作手冊](docs/MANUAL.zh-TW.md)。English: [README.md](README.md)
 
+![時間軸](docs/screenshots/timeline.png)
+
+| 地點地圖 | 檢視器與詳細資料 |
+|---|---|
+| ![地圖](docs/screenshots/map.png) | ![檢視器](docs/screenshots/viewer.png) |
+
+<sub>截圖使用程式產生的示範圖片，不是真實照片。</sub>
+
 ## 功能
 
 - **匯入**

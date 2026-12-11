@@ -10,6 +10,14 @@ self-contained library. You can browse it by **time**, **people** (local face re
 
 [繁體中文說明](README.zh-TW.md) · [操作手冊 (User manual, zh-TW)](docs/MANUAL.zh-TW.md)
 
+![Timeline](docs/screenshots/timeline.png)
+
+| Places map | Viewer with details |
+|---|---|
+| ![Map](docs/screenshots/map.png) | ![Viewer](docs/screenshots/viewer.png) |
+
+<sub>Screenshots use generated demo images, not real photos.</sub>
+
 ## Features
 
 - **Import.** Accepts Google Takeout zips (one zip, or a folder of `takeout-*.zip`) and any folder of

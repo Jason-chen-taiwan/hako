@@ -26,7 +26,7 @@ rem Opens this photo library in the browser. Keep this window open while using i
 cd /d "%~dp0"
 set "PYTHONPATH=%~dp0_index\app"
 python --version >nul 2>&1 || (echo Python 3 is required: https://www.python.org/downloads/ & pause & exit /b)
-python -c "import fastapi, uvicorn, cv2, sklearn, reverse_geocoder, pillow_heif, piexif" >nul 2>&1 || python -m pip install -r "_index\app\requirements.txt"
+python -c "import fastapi, uvicorn, cv2, sklearn, reverse_geocoder, pillow_heif, piexif, rawpy" >nul 2>&1 || python -m pip install -r "_index\app\requirements.txt"
 start "" /min cmd /c "timeout /t 4 >nul & start http://127.0.0.1:8000/"
 python -m photomgr serve "%~dp0."
 pause

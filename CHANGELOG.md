@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- Camera RAW support (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, SRW). Thumbnails, faces and the
+  viewer use the embedded preview. Dates and GPS come from the RAW's EXIF.
+- A RAW next to a JPEG of the same name stays with that photo and can be downloaded from the viewer.
+- HEIF images now show in the viewer, not only HEIC.
+- Rescan: when a photo is deleted outside the app, its RAW or live-photo video that is still on
+  disk is kept as an item of its own, instead of being deleted with it.
+
 ## 0.2.0 — 2026-12-12
 
 - Use an existing photo folder as the library: files are indexed where they are, never copied or moved.

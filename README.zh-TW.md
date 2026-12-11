@@ -57,7 +57,12 @@ Hako 可以把 Google Takeout 匯出的壓縮檔、手機的 DCIM 資料夾，�
 
 **macOS 或 Linux**：先用 `brew install ffmpeg` 或 `sudo apt install ffmpeg` 安裝 ffmpeg，再執行 `python3 -m photomgr --lib ~/Pictures serve`。
 
-**支援的檔案**：相片支援 `.jpg .jpeg .png .heic .heif .gif .webp`，影片支援 `.mp4 .mov .m4v .3gp .avi`。RAW 檔（`.dng`、`.cr2`、`.nef` 等）目前還不支援。
+**支援的檔案**：
+- 相片：`.jpg .jpeg .png .heic .heif .gif .webp`。
+- 相機 RAW 檔：`.dng .cr2 .cr3 .nef .arw .orf .rw2 .raf .pef .srw`。
+- 影片：`.mp4 .mov .m4v .3gp .avi`。
+
+相機同時拍 RAW 和 JPEG 時（例如 `DSC_0001.JPG` 和 `DSC_0001.NEF`），兩個檔會合成一張顯示，RAW 檔可以從檢視器的 ⋮ 選單下載。
 
 ## 授權
 

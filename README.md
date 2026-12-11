@@ -138,8 +138,10 @@ to a network.
   # or open a copied library with its own bundled app:
   PYTHONPATH=/path/to/library/_index/app python3 -m photomgr serve /path/to/library
   ```
-- Supported files: `.jpg .jpeg .png .heic .heif .gif .webp` photos and `.mp4 .mov .m4v .3gp .avi`
-  videos. RAW files (`.dng`, `.cr2`, `.nef`, …) are not imported yet.
+- Supported files: `.jpg .jpeg .png .heic .heif .gif .webp` photos, camera RAW
+  (`.dng .cr2 .cr3 .nef .arw .orf .rw2 .raf .pef .srw`) and `.mp4 .mov .m4v .3gp .avi` videos.
+  A RAW file next to a JPEG of the same name (`DSC_0001.JPG` + `DSC_0001.NEF`) is kept with that
+  photo instead of showing twice. You can download it from the viewer's ⋮ menu.
 - Python 3.12+, and ffmpeg/ffprobe on `PATH`.
 - Optional: an NVIDIA GPU for faster video conversion.
 

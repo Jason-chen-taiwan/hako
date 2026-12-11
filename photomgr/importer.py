@@ -34,7 +34,7 @@ def photo_meta(data):
     try:
         ex = Image.open(io.BytesIO(data)).getexif()
     except Exception:
-        return None, None, None
+        return raw_meta(data)
     sub, gps = ex.get_ifd(0x8769), ex.get_ifd(0x8825)
     ts = lat = lon = None
     dt = sub.get(36867) or ex.get(306)  # DateTimeOriginal, else DateTime
@@ -52,6 +52,28 @@ def photo_meta(data):
         if lat == 0 and lon == 0:
             lat = lon = None
     except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        lat = lon = None
+    return ts, lat, lon
+
+
+def raw_meta(data):
+    """(taken_at, lat, lon) from a TIFF-based RAW (DNG, CR2, NEF, ARW, ...) that Pillow cannot open."""
+    import piexif
+    try:
+        ex = piexif.load(data)
+    except Exception:
+        return None, None, None
+    ts = lat = lon = None
+    dt = ex['Exif'].get(36867) or ex['0th'].get(306)
+    try:
+        ts = int(datetime.strptime(dt.decode()[:19], '%Y:%m:%d %H:%M:%S').timestamp())
+    except (AttributeError, ValueError):
+        pass
+    g = ex['GPS']
+    try:
+        lat = _dms([a / b for a, b in g[2]], g[1].decode())
+        lon = _dms([a / b for a, b in g[4]], g[3].decode())
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, AttributeError):
         lat = lon = None
     return ts, lat, lon
 
@@ -96,7 +118,14 @@ def drop_missing(con, state):
     if not gone or len(gone) > max(20, len(rows) // 2):
         state['missing'] = len(gone)
         return
-    con.execute(f"UPDATE media SET excluded=1 WHERE id IN ({','.join('?' * len(gone))})", gone)
+    marks = ','.join('?' * len(gone))
+    # purge() takes companions along and deletes their files; a RAW or live video still on disk
+    # was not deleted by the user, so it stays as a photo/video of its own.
+    keep = [r['id'] for r in con.execute(f"SELECT id, path FROM media WHERE companion_of IN ({marks})", gone)
+            if r['id'] not in gone and (LIB / r['path']).exists()]
+    with con:
+        con.execute(f"UPDATE media SET companion_of=NULL WHERE id IN ({','.join('?' * len(keep))})", keep)
+        con.execute(f"UPDATE media SET excluded=1 WHERE id IN ({marks})", gone)
     state['removed'] = trash.purge(con, set(gone))
 
 
@@ -105,12 +134,13 @@ def import_folder(src, state):
     library.materialize copies them in. Inside the library: indexed where they are (zip='', relative path)."""
     inside = in_library(src)
     lib = LIB.resolve() if inside else None
-    files = sorted(p for p in src.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA
-                   and not (inside and p.resolve().relative_to(lib).parts[0] == '_index'))
-    state.update(stage='讀取相片', total=len(files), done=0)
     con = connect()
     if inside:
         drop_missing(con, state)
+    files = sorted(p for p in src.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA
+                   and not (inside and p.resolve().relative_to(lib).parts[0] == '_index'))
+    state.update(stage='讀取相片', total=len(files), done=0)
+    if inside:
         # same place = same file; tombstones (deleted in the app) keep their path, so they stay out
         known_path = {r['path'] for r in con.execute("SELECT path FROM media WHERE zip=''")}
     else:
@@ -136,17 +166,19 @@ def import_folder(src, state):
         ts = ts or ingest.filename_time(p.name) or int(p.stat().st_mtime)
         rows.append(dict(zip='' if inside else '@file', path=path, name=p.name, kind='video' if video else 'photo',
                          size=size, taken_at=ts, lat=lat, lon=lon, src=p))
-        if not video:
+        if not video and p.suffix.lower() not in ingest.RAW:
             photo_at[(p.parent, p.stem.lower())] = path
     with con:
         n0 = con.total_changes
         con.executemany('INSERT OR IGNORE INTO media(zip,path,name,kind,size,taken_at,lat,lon) '
                         'VALUES(:zip,:path,:name,:kind,:size,:taken_at,:lat,:lon)', rows)
         state['added'] += con.total_changes - n0
-        # iPhone live photo: IMG_1234.HEIC + IMG_1234.MOV in the same folder -> the video rides along
+        # Same name in the same folder rides along with the photo: the iPhone live-photo video
+        # (IMG_1234.HEIC + .MOV), or the camera RAW shot next to its JPEG (DSC_1.JPG + .NEF).
         con.executemany('UPDATE media SET companion_of=(SELECT id FROM media WHERE path=?) WHERE path=?',
-                        [(photo_at[(r['src'].parent, r['src'].stem.lower())], r['path'])
-                         for r in rows if r['kind'] == 'video' and (r['src'].parent, r['src'].stem.lower()) in photo_at])
+                        [(photo_at[(r['src'].parent, r['src'].stem.lower())], r['path']) for r in rows
+                         if (r['kind'] == 'video' or r['src'].suffix.lower() in ingest.RAW)
+                         and (r['src'].parent, r['src'].stem.lower()) in photo_at])
 
 
 def takeout_zips(src):

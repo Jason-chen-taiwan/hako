@@ -205,22 +205,31 @@ trip = LIB / 'Trips' / 'Kyoto'; trip.mkdir(parents=True)
 Image.new('RGB', (8, 8), 'red').save(trip / 'a.jpg')
 Image.new('RGB', (8, 8), 'blue').save(trip / 'b.jpg')
 (trip / 'a.mov').write_bytes(b'live clip')
+dng = Path(sys.argv[1]).read_bytes()
+(trip / 'b.DNG').write_bytes(dng)            # RAW shot next to its JPEG
+(trip / 'c.dng').write_bytes(dng)            # RAW on its own
 importer.video_meta = lambda p: (None, None, None)
 st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
-assert st['added'] == 3, st
+assert st['added'] == 5, st
 rows = {r['path']: r for r in connect().execute('SELECT * FROM media')}
-assert set(rows) == {'Trips/Kyoto/a.jpg', 'Trips/Kyoto/b.jpg', 'Trips/Kyoto/a.mov'}, rows
+assert set(rows) == {'Trips/Kyoto/' + n for n in ('a.jpg', 'b.jpg', 'a.mov', 'b.DNG', 'c.dng')}, rows
 assert all(r['zip'] == '' for r in rows.values())
 assert rows['Trips/Kyoto/a.mov']['companion_of'] == rows['Trips/Kyoto/a.jpg']['id']
-assert sorted(p.name for p in trip.iterdir()) == ['a.jpg', 'a.mov', 'b.jpg']  # nothing moved
+assert rows['Trips/Kyoto/b.DNG']['companion_of'] == rows['Trips/Kyoto/b.jpg']['id']
+assert rows['Trips/Kyoto/c.dng']['companion_of'] is None
+from datetime import datetime
+assert datetime.fromtimestamp(rows['Trips/Kyoto/c.dng']['taken_at']).year == 2023  # date from the RAW's EXIF
+assert sorted(p.name for p in trip.iterdir()) == ['a.jpg', 'a.mov', 'b.DNG', 'b.jpg', 'c.dng']  # nothing moved
 (LIB / '_index' / 'thumbs').mkdir(parents=True, exist_ok=True)
 Image.new('RGB', (8, 8)).save(LIB / '_index' / 'thumbs' / '1.jpg')  # generated files are never indexed
 st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
 assert st['added'] == 0, st
-(trip / 'b.jpg').unlink()                    # deleted in Explorer
+(trip / 'a.jpg').unlink()                    # deleted in Explorer
 st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
 assert st.get('removed') == 1, st
-assert connect().execute("SELECT excluded FROM media WHERE path='Trips/Kyoto/b.jpg'").fetchone()[0] == 2
+rows = {r['path']: r for r in connect().execute('SELECT * FROM media')}
+assert rows['Trips/Kyoto/a.jpg']['excluded'] == 2
+assert (trip / 'a.mov').exists() and rows['Trips/Kyoto/a.mov']['companion_of'] is None  # still on disk: kept
 print('IN PLACE OK')
 """
 
@@ -228,5 +237,17 @@ print('IN PLACE OK')
 def test_existing_folder_is_indexed_in_place(tmp_path):
     import os, subprocess, sys
     env = dict(os.environ, PHOTOMGR_LIBRARY=str(tmp_path / 'lib'), PYTHONPATH=os.getcwd())
-    r = subprocess.run([sys.executable, '-c', IN_PLACE_SCRIPT], env=env, capture_output=True, text=True)
+    dng = os.path.join(os.path.dirname(__file__), 'data', 'tiny.dng')
+    r = subprocess.run([sys.executable, '-c', IN_PLACE_SCRIPT, dng], env=env, capture_output=True, text=True)
     assert 'IN PLACE OK' in r.stdout, r.stdout + r.stderr
+
+
+def test_raw_thumbnail(tmp_path):
+    from pathlib import Path
+    from photomgr.thumbs import make_thumb
+    data = (Path(__file__).parent / 'data' / 'tiny.dng').read_bytes()
+    out = tmp_path / 't.jpg'
+    make_thumb(data, 'photo', out, name='x.DNG')
+    from PIL import Image
+    r, g, b = Image.open(out).convert('RGB').getpixel((5, 5))
+    assert r > 200 and g < 60  # the fixture's red sensor sites are lit

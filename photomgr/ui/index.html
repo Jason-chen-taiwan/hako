@@ -691,6 +691,7 @@ function show() {
     + `<button class="ib" data-a="more" title="更多選項" aria-label="更多選項">${I('more')}</button></div>`
     + `<div class="menu" id="vmenu"><a href="${src}" download="${esc(it.n || '')}">下載原始檔</a>`
     + (it.live ? `<a href="${enc(it.lpv || it.live)}" target="_blank">播放原況影片</a>` : '')
+    + (it.raw ? `<a href="${enc(it.raw)}" download>下載 RAW 檔</a>` : '')
     + (D.app ? `<button data-a="arch">${it.ar ? '取消封存' : '封存'}</button><button data-a="album">新增至相簿</button>` : '') + '</div>'
     + (vi > 0 ? `<button class="nav p" data-a="prev" aria-label="上一張">${I('prev')}</button>` : '')
     + (vi < vlist.length - 1 ? `<button class="nav n" data-a="next" aria-label="下一張">${I('next')}</button>` : '');

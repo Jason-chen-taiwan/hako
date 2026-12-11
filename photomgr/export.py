@@ -67,7 +67,8 @@ def build_data(con, app_mode):
     for r in con.execute('SELECT f.media_id, f.person_id FROM face f JOIN person p ON p.id = f.person_id '
                          'WHERE p.hidden = 0' + ('' if app_mode else ' AND p.name IS NOT NULL')):
         ppl[r[0]].add(r[1])
-    live = {r[0]: r[1] for r in con.execute('SELECT companion_of, id FROM media WHERE companion_of IS NOT NULL')}
+    live = {r[0]: r[1] for r in con.execute("SELECT companion_of, id FROM media WHERE companion_of IS NOT NULL AND kind='video'")}
+    raws = {r[0]: r[1] for r in con.execute("SELECT companion_of, id FROM media WHERE companion_of IS NOT NULL AND kind='photo'")}
     webs = dict(con.execute("SELECT id, web FROM media WHERE kind='video'").fetchall())
     items = []
     for r in con.execute('SELECT * FROM media WHERE companion_of IS NULL AND error IS NULL'
@@ -78,6 +79,8 @@ def build_data(con, app_mode):
               'f': r['fav'], 'ar': r['archived'], 'c': r['caption']}
         if r['slow']:
             it['sl'] = r['slow']
+        if r['id'] in raws and src(raws[r['id']]):
+            it['raw'] = src(raws[r['id']])
         if r['id'] in live and src(live[r['id']]):
             it['live'] = src(live[r['id']])
         if not app_mode:  # offline page: play the H.264 copy where the original is HEVC

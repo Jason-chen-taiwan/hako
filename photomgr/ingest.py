@@ -8,7 +8,8 @@ from .db import all_zips, connect, zip_path
 
 SKIP = {'垃圾桶', '失敗的影片'}
 LOCKED = '已上鎖的資料夾'
-PHOTO = {'.jpg', '.jpeg', '.png', '.heic', '.gif'}
+RAW = {'.dng', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.pef', '.srw'}  # camera RAW
+PHOTO = {'.jpg', '.jpeg', '.png', '.heic', '.gif'} | RAW
 VIDEO = {'.mp4', '.mov'}
 EDITED = '-已編輯'
 

@@ -5,6 +5,7 @@ numpy
 scikit-learn
 reverse_geocoder
 piexif
+rawpy
 fastapi
 uvicorn
 pytest

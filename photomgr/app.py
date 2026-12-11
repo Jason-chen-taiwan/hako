@@ -67,18 +67,21 @@ def data():
     return Response(body, media_type='application/javascript')
 
 
+BROWSER_IMAGES = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+
+
 @app.get('/media/{mid}')
 def media(mid: int):
-    r = connect().execute('SELECT zip, path, web FROM media WHERE id=?', (mid,)).fetchone()
+    r = connect().execute('SELECT zip, path, web, kind FROM media WHERE id=?', (mid,)).fetchone()
     if not r:
         raise HTTPException(404)
     if r['web'] == 2 and (WEB / f'{mid}.mp4').exists():  # HEVC original: serve the H.264 copy (Range-capable)
         return FileResponse(WEB / f'{mid}.mp4', media_type='video/mp4')
     # ponytail: whole file in memory, no Range support; fine for phone videos, add streaming if seeking matters
     data = read_member(r['zip'], r['path'])
-    if r['path'].lower().endswith('.heic'):  # browsers cannot show HEIC
+    if r['kind'] == 'photo' and Path(r['path']).suffix.lower() not in BROWSER_IMAGES:  # HEIC, HEIF, RAW
         buf = io.BytesIO()
-        load_image(data).save(buf, 'JPEG', quality=90)
+        load_image(data, r['path']).save(buf, 'JPEG', quality=90)
         return Response(buf.getvalue(), media_type='image/jpeg')
     return Response(data, media_type=mimetypes.guess_type(r['path'])[0] or 'application/octet-stream')
 

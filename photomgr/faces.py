@@ -87,7 +87,7 @@ def run():
                        "WHERE kind='photo' AND faces_done=0 AND error IS NULL").fetchall()
     for i, r in enumerate(rows):
         try:
-            im = load_image(read_member(r['zip'], r['path']))
+            im = load_image(read_member(r['zip'], r['path']), r['path'])
             im.thumbnail((MAX_SIDE, MAX_SIDE))
             img = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR)
             det.setInputSize((img.shape[1], img.shape[0]))

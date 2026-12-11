@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="120" alt="Hako logo"></p>
+
 # Hako 箱
 
 **把相片整理成一個資料夾，複製到哪裡都能直接打開來看。**

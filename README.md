@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="120" alt="Hako logo"></p>
+
 # Hako 箱
 
 **A photo library that lives in one folder and goes wherever you copy it.**

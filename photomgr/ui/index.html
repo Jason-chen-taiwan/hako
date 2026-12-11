@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>相簿</title>
+<link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hako"%3E %3Crect width="64" height="64" rx="14" fill="%23C8741A"/%3E %3Cpath d="M0 14A14 14 0 0 1 14 0h36a14 14 0 0 1 14 14v8H0z" fill="%238A4C0E"/%3E %3Crect x="24" y="17" width="16" height="6" rx="3" fill="%23FFF3DC"/%3E %3Ccircle cx="44" cy="35" r="5" fill="%23fff"/%3E %3Cpath d="M10 54l14-18 9 11 6-7 15 14z" fill="%23fff"/%3E %3C/svg%3E'>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <style>
@@ -22,7 +23,7 @@ a{color:var(--blue)}
 header{position:fixed;inset:0 0 auto 0;height:64px;display:flex;align-items:center;gap:4px;padding:0 12px 0 16px;background:var(--canvas);z-index:900}
 .ib{width:48px;height:48px;border-radius:50%;display:inline-grid;place-items:center;color:var(--muted);flex:none}
 .ib:hover{background:var(--hover);color:var(--fg)}
-.brand{font-size:22px;padding:0 20px 0 8px;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;padding:0 20px 0 8px;white-space:nowrap}
 .search{position:relative;flex:0 1 720px;display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 4px;border-radius:24px;background:var(--chip)}
 .search:focus-within{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15);border-radius:24px 24px 0 0}
 .search input{flex:1;border:0;background:none;outline:none;font-size:16px;min-width:0}
@@ -200,7 +201,7 @@ dialog .row2{display:flex;justify-content:flex-end;gap:8px}
 <body>
 <header>
   <button class="ib" id="burger" aria-label="主選單"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
-  <div class="brand">相簿</div>
+  <div class="brand"><img src='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hako"%3E %3Crect width="64" height="64" rx="14" fill="%23C8741A"/%3E %3Cpath d="M0 14A14 14 0 0 1 14 0h36a14 14 0 0 1 14 14v8H0z" fill="%238A4C0E"/%3E %3Crect x="24" y="17" width="16" height="6" rx="3" fill="%23FFF3DC"/%3E %3Ccircle cx="44" cy="35" r="5" fill="%23fff"/%3E %3Cpath d="M10 54l14-18 9 11 6-7 15 14z" fill="%23fff"/%3E %3C/svg%3E' alt="" width="28" height="28">相簿</div>
   <div class="search">
     <span class="ib"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
     <input id="q" type="search" placeholder="搜尋你的相片" autocomplete="off" aria-label="搜尋">

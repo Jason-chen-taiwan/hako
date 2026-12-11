@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相簿</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{--canvas:#f0f4f9;--bg:#fff;--fg:#1f1f1f;--muted:#5f6368;--line:#e3e3e3;--hover:#e1e5ea;--chip:#e9eef6;--sel:#c2e7ff;--selfg:#001d35;--blue:#0b57d0;--ph:#eceff1;--side:80px;color-scheme:light}
+:root.dark{--canvas:#1f1f1f;--bg:#131314;--fg:#e3e3e3;--muted:#a8abaf;--line:#3c4043;--hover:#333537;--chip:#282a2c;--sel:#004a77;--selfg:#c2e7ff;--blue:#a8c7fa;--ph:#2a2b2d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:14px/1.45 "Segoe UI Variable","Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei",system-ui,sans-serif;color:var(--fg);background:var(--canvas)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input{font:inherit;color:inherit}
+svg{width:24px;height:24px;fill:currentColor;flex:none}
+a{color:var(--blue)}
+
+/* header */
+header{position:fixed;inset:0 0 auto 0;height:64px;display:flex;align-items:center;gap:4px;padding:0 12px 0 16px;background:var(--canvas);z-index:900}
+.ib{width:48px;height:48px;border-radius:50%;display:inline-grid;place-items:center;color:var(--muted);flex:none}
+.ib:hover{background:var(--hover);color:var(--fg)}
+.brand{font-size:22px;padding:0 20px 0 8px;white-space:nowrap}
+.search{position:relative;flex:0 1 720px;display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 4px;border-radius:24px;background:var(--chip)}
+.search:focus-within{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15);border-radius:24px 24px 0 0}
+.search input{flex:1;border:0;background:none;outline:none;font-size:16px;min-width:0}
+.search .ib{width:40px;height:40px}
+.sugg{position:absolute;left:0;right:0;top:48px;background:var(--bg);border-radius:0 0 24px 24px;box-shadow:0 4px 8px 3px rgba(0,0,0,.15);padding:8px 0 16px;display:none;max-height:70vh;overflow:auto}
+.search:focus-within .sugg.has{display:block}
+.sugg h5{margin:12px 20px 8px;font-size:13px;font-weight:500;color:var(--muted)}
+.sugg .rowx{display:flex;gap:12px;overflow-x:auto;padding:0 20px}
+.sugg .sp-it{width:84px;text-align:center;font-size:12px;flex:none}
+.sugg .sp-it img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 6px;background:var(--ph)}
+.sugg .sq img{border-radius:12px}
+.sp{flex:1}
+
+/* selection bar replaces header */
+.selbar{position:fixed;inset:0 0 auto 0;height:64px;display:none;align-items:center;gap:4px;padding:0 12px;background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.2);z-index:950}
+body.selecting .selbar{display:flex}
+.selbar b{font-size:18px;font-weight:500;margin-left:8px}
+
+/* sidebar */
+aside{position:fixed;top:64px;bottom:0;left:0;width:var(--side);padding:8px 0 16px;overflow:auto;background:var(--canvas);z-index:800;transition:width .2s;scrollbar-width:thin}
+aside nav button{display:flex;align-items:center;gap:16px;height:48px;width:48px;margin:0 16px 4px;padding:0 12px;border-radius:24px;text-align:left;color:var(--muted);white-space:nowrap;overflow:hidden}
+aside nav button:hover{background:var(--hover);color:var(--fg)}
+aside nav button.on{background:var(--sel);color:var(--selfg);font-weight:600}
+aside nav hr{border:0;border-top:1px solid var(--line);margin:10px 28px}
+aside nav h6{margin:14px 0 6px 28px;font-size:13px;font-weight:500;color:var(--muted);height:0;overflow:hidden}
+.lbl{opacity:0;transition:opacity .15s}
+body.wide{--side:256px}
+body.wide aside nav button{width:auto;margin-right:16px}
+body.wide .lbl{opacity:1}
+body.wide aside nav h6{height:auto}
+.foot{display:none;margin:4px 16px 0 28px;color:var(--muted);font-size:13px}
+body.wide .foot{display:block}
+.foot b{display:block;color:var(--fg);font-size:14px;font-weight:600;margin:14px 0 8px}
+.foot input,.foot select{width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.foot label select{width:auto}
+.btn{height:36px;padding:0 18px;border-radius:18px;background:var(--blue);color:var(--bg);font-weight:600}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:none;color:var(--blue);border:1px solid var(--line)}
+.bar{height:4px;border-radius:2px;background:var(--line);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .4s}
+
+/* main panel */
+main{margin:64px 16px 16px var(--side);padding:0 56px 48px 16px;min-height:calc(100vh - 80px);background:var(--bg);border-radius:16px;transition:margin .2s}
+.top{display:flex;align-items:center;gap:8px;min-height:68px;border-bottom:1px solid var(--line);margin:0 -56px 16px -16px;padding:0 24px}
+.top h1{margin:0;font-size:22px;font-weight:400;flex:1}
+.top input.title{font-size:22px;border:0;background:none;outline:none;flex:1;border-bottom:1px solid transparent;min-width:0}
+.top input.title:hover,.top input.title:focus{border-bottom-color:var(--blue)}
+.top .meta{color:var(--muted);font-size:13px}
+.day{content-visibility:auto;contain-intrinsic-size:auto 260px}
+.dh{display:flex;align-items:center;gap:8px;margin:24px 0 10px;font-size:14px;font-weight:500}
+.dh small{color:var(--muted);font-weight:400}
+.dh .ck{opacity:0;width:24px;height:24px;color:var(--muted)}
+.day:hover .dh .ck,body.selecting .dh .ck{opacity:1}
+.dh .ck.on{color:var(--blue)}
+.year{margin:40px 0 0;font-size:28px;font-weight:400}
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:4px}
+.ph{position:relative;flex:none;overflow:hidden;background:var(--ph);cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .12s}
+.ph .ov{position:absolute;inset:0;background:linear-gradient(#0006,transparent 35%);opacity:0;transition:opacity .12s}
+.ph .ck{position:absolute;left:6px;top:6px;color:#fffd;opacity:0;transition:opacity .12s}
+.ph:hover .ov,.ph:hover .ck,body.selecting .ph .ck{opacity:1}
+.ph.on{background:var(--sel)}
+.ph.on img{transform:scale(.86);border-radius:6px}
+.ph.on .ck{opacity:1;color:var(--blue);background:var(--bg);border-radius:50%}
+.ph .tag{position:absolute;right:6px;top:6px;color:#fff}
+.ph .tag svg,.ph .fv svg{width:18px;height:18px;filter:drop-shadow(0 0 2px #0008)}
+.ph .fv{position:absolute;left:6px;bottom:6px;color:#fff}
+.empty{margin:80px auto;max-width:440px;text-align:center;color:var(--muted);font-size:15px}
+.empty b{display:block;color:var(--fg);font-size:22px;font-weight:400;margin-bottom:8px}
+.rail{position:fixed;right:24px;top:96px;bottom:24px;display:flex;flex-direction:column;justify-content:space-between;z-index:700}
+.rail button{padding:2px 8px;border-radius:10px;font-size:12px;color:var(--muted)}
+.rail button:hover{background:var(--hover);color:var(--fg)}
+
+/* tiles (places, people) and album cards */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px;margin-top:16px}
+.tile{position:relative;aspect-ratio:1;overflow:hidden;background:var(--ph);cursor:pointer}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .15s}
+.tile:hover img{filter:brightness(.85)}
+.tile span{position:absolute;left:0;right:0;bottom:0;padding:24px 8px 10px;text-align:center;color:#fff;font-weight:600;background:linear-gradient(transparent,#0009);text-shadow:0 1px 3px #000}
+.tile span small{display:block;font-weight:400;font-size:12px;opacity:.9}
+.tile.hid{opacity:.4}
+.tile .mini{position:absolute;inset:0;pointer-events:none}
+.atiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:24px 16px;margin-top:16px}
+.album{cursor:pointer;text-align:left}
+.album .cv{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--ph);display:grid;place-items:center;color:var(--muted)}
+.album .cv img{width:100%;height:100%;object-fit:cover}
+.album:hover .cv img{filter:brightness(.9)}
+.album b{display:block;font-weight:500;margin-top:8px}
+.album small{color:var(--muted)}
+
+/* person page */
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.chip{height:36px;padding:0 16px;border:1px solid var(--line);border-radius:8px;display:inline-flex;align-items:center;gap:6px}
+.chip:hover{background:var(--hover)}
+.chip select{border:0;background:none;font:inherit;color:inherit;outline:none}
+.chip select option{background:var(--bg)}
+.strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.strip span{position:relative}
+.strip img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block}
+.strip button{position:absolute;top:-4px;right:-4px;width:22px;height:22px;border-radius:50%;background:var(--bg);box-shadow:0 1px 3px #0005;display:none;place-items:center}
+.strip button svg{width:14px;height:14px}
+.strip span:hover button,.strip button:focus{display:grid}
+.avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
+
+/* map */
+.mapwrap{display:flex;gap:16px;height:calc(100vh - 180px)}
+#map{flex:1;border-radius:16px}
+#sel{width:min(420px,38%);overflow:auto;overflow-x:hidden}
+#sel h2{margin:4px 0 12px;font-size:18px;font-weight:400}
+#sel h2 small{display:block;font-size:13px;color:var(--muted)}
+.pin{width:56px;height:56px;border-radius:12px;border:3px solid #fff;box-shadow:0 2px 6px #0006;background:#ddd center/cover;position:relative}
+.pin b{position:absolute;right:-8px;top:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#0b57d0;color:#fff;font-size:12px;line-height:22px;text-align:center}
+.more{display:block;margin:12px auto}
+
+/* viewer */
+#viewer{position:fixed;inset:0;background:#000;z-index:2000;display:none;color:#e3e3e3}
+#viewer.on{display:flex}
+.stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage.zoom{overflow:auto;display:block}
+.stage img,.stage video{max-width:100%;max-height:100%;object-fit:contain}
+.stage.zoom img{max-width:none;max-height:none;cursor:zoom-out}
+.vtop{position:absolute;inset:0 0 auto 0;height:64px;display:flex;align-items:center;gap:4px;padding:0 8px;background:linear-gradient(#000a,transparent);z-index:3}
+.stage.zoom .vtop{position:sticky}
+.vtop .ib{color:#e3e3e3}
+.vtop .ib:hover{background:#fff2}
+.vtop .ib.on{color:#fdd663}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;background:#0006;color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .2s;z-index:2}
+.stage:hover .nav,.nav:focus{opacity:1}
+.nav.p{left:16px}.nav.n{right:16px}
+.menu{position:absolute;right:8px;top:56px;background:#2d2f31;border-radius:8px;padding:8px 0;min-width:200px;box-shadow:0 4px 12px #0008;display:none;z-index:4}
+.menu.on{display:block}
+.menu button,.menu a{display:block;width:100%;text-align:left;padding:10px 20px;color:#e3e3e3;text-decoration:none}
+.menu button:hover,.menu a:hover{background:#fff1}
+.panel{width:360px;background:var(--bg);color:var(--fg);overflow:auto;display:none}
+#viewer.det .panel{display:block}
+.ph-top{display:flex;align-items:center;gap:8px;height:64px;padding:0 8px}
+.ph-top h4{margin:0;font-size:20px;font-weight:400}
+.panel textarea{display:block;width:calc(100% - 48px);margin:4px 24px 20px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;resize:none;outline:none;padding:6px 0}
+.panel textarea:focus{border-bottom-color:var(--blue)}
+.panel h5{margin:8px 24px 12px;font-size:13px;font-weight:500;color:var(--muted)}
+.panel .ln{display:flex;gap:20px;padding:12px 24px}
+.panel .ln svg{color:var(--muted)}
+.panel .ln small{display:block;color:var(--muted)}
+.panel .who{display:flex;flex-wrap:wrap;gap:12px;padding:0 24px 12px}
+.panel .who button{text-align:center;font-size:12px;width:64px}
+.panel .who img{width:48px;height:48px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
+.panel .pmap{height:180px;margin:0 24px 16px;border-radius:12px}
+
+/* dialog + toast */
+dialog{border:0;border-radius:28px;padding:24px;background:var(--bg);color:var(--fg);min-width:320px;max-width:90vw}
+dialog::backdrop{background:#0007}
+dialog h3{margin:0 0 16px;font-size:22px;font-weight:400}
+dialog .opts{max-height:50vh;overflow:auto;margin:0 -24px}
+dialog .opt{display:flex;align-items:center;gap:16px;width:100%;padding:10px 24px;text-align:left}
+dialog .opt:hover{background:var(--hover)}
+dialog .opt img,dialog .opt .nb{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--ph);display:grid;place-items:center}
+dialog input{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:none;margin:8px 0 16px}
+dialog .row2{display:flex;justify-content:flex-end;gap:8px}
+.toast{position:fixed;left:24px;bottom:24px;background:#303030;color:#f2f2f2;padding:14px 20px;border-radius:8px;z-index:3000;box-shadow:0 2px 8px #0006;display:none}
+.toast.on{display:block}
+
+@media (max-width:860px){
+  aside{width:0}body.wide aside{width:256px;box-shadow:0 0 24px #0005}
+  main,body.wide main{margin:64px 0 0;border-radius:16px 16px 0 0;padding:0 8px 32px}
+  .top{margin:0 -8px 12px;padding:0 8px}
+  .brand,.rail{display:none}
+  .mapwrap{flex-direction:column}#sel{width:auto}
+  .panel{position:absolute;inset:auto 0 0 0;max-height:55%;width:auto}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="burger" aria-label="主選單"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+  <div class="brand">相簿</div>
+  <div class="search">
+    <span class="ib"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+    <input id="q" type="search" placeholder="搜尋你的相片" autocomplete="off" aria-label="搜尋">
+    <div class="sugg" id="sugg"></div>
+  </div>
+  <div class="sp"></div>
+  <button class="ib" id="theme" aria-label="切換深色或淺色主題"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg></button>
+</header>
+<div class="selbar" id="selbar"></div>
+<aside>
+  <nav id="nav"></nav>
+  <div class="foot" id="foot"></div>
+</aside>
+<main id="main"></main>
+<div class="rail" id="rail"></div>
+<div id="viewer" role="dialog" aria-label="相片檢視器">
+  <div class="stage" id="stage"></div>
+  <div class="panel" id="panel"></div>
+</div>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="data.js"></script>
+<script>
+/* ---------- data & helpers ---------- */
+const D = window.DATA, main = document.getElementById('main'), V = document.getElementById('viewer');
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const enc = s => (s || '').split('/').map(encodeURIComponent).join('/');
+const city = pl => (pl || '').split(',')[0].trim();
+const region = pl => (pl || '').split(',').slice(1, 2).join('').trim();
+const pname = Object.fromEntries(D.people.map(p => [p.id, p.name]));
+const byId = Object.fromEntries(D.items.map(i => [i.id, i]));
+D.albums ||= [];
+const WD = '日一二三四五六';
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const dkey = t => t ? new Date(t * 1000).toDateString() : '?';
+function dlabel(t) {
+  if (!t) return '未知日期';
+  const d = new Date(t * 1000), now = new Date();
+  if (sameDay(d, now)) return '今天';
+  if (sameDay(d, new Date(now - 864e5))) return '昨天';
+  return `${d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '年'}${d.getMonth() + 1}月${d.getDate()}日週${WD[d.getDay()]}`;
+}
+const ym = t => { const d = new Date(t * 1000); return `${d.getFullYear()}年${d.getMonth() + 1}月`; };
+const push = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+const gb = n => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(1) + ' GB' : (n / 2 ** 20).toFixed(1) + ' MB';
+const faceOf = {};
+for (const [fid, , pid] of D.faces || []) if (pid && !faceOf[pid]) faceOf[pid] = `faces/${fid}.jpg`;
+const isShot = it => /\.png$/i.test(it.n || '') || /^(screenshot|螢幕截圖|screen|rpreplay)/i.test(it.n || '');
+async function purge(ids, after) {
+  const n = ids ? ids.length : D.items.filter(i => i.x).length;
+  confirmDlg(ids ? `要永久刪除 ${n} 個項目嗎？` : `要清空垃圾桶（${n} 個項目）嗎？`,
+    '刪除後無法在這裡還原。縮圖、人臉和相簿裡的紀錄都會移除；Takeout 壓縮檔裡的原始檔不會被改動。',
+    '永久刪除', async () => {
+      await post('api/trash/empty', ids ? {ids} : {});
+      const gone = new Set(ids || D.items.filter(i => i.x).map(i => i.id));
+      D.items = D.items.filter(i => !gone.has(i.id));
+      for (const id of gone) delete byId[id];
+      for (const a of D.albums) a.ids = a.ids.filter(i => !gone.has(i));
+      toast(`已永久刪除 ${gone.size} 個項目`); clearSel(); after ? after() : rerender();
+    });
+}
+const live = it => !it.x;                     // not in trash
+const lib = it => live(it) && !it.ar;         // main library: not trashed, not archived
+const thumb = it => `${D.thumbs}${it.id}.jpg`;
+
+const P = {  // Material icon paths
+  dl: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  delf: 'M14.12 10.47 12 12.59l-2.13-2.12-1.41 1.41L10.59 14l-2.12 2.12 1.41 1.41L12 15.41l2.12 2.12 1.41-1.41L13.41 14l2.12-2.12zM15.5 4l-1-1h-5l-1 1H5v2h14V4zM6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9z',
+  photo: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11l-3.54-4.71z',
+  album: 'M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4zm0 15 3-3.86 2.14 2.58 3-3.86L18 19H6z',
+  shot: 'M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
+  starO: 'M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z',
+  face: 'M9 11.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm6 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8 0-.29.02-.58.05-.86 2.36-1.05 4.23-2.98 5.21-5.37a9.974 9.974 0 0 0 10.41 3.97c.21.71.33 1.47.33 2.26 0 4.41-3.59 8-8 8z',
+  place: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z',
+  video: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
+  archive: 'M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z',
+  trash: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+  info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  check: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  restore: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18z',
+  add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+  zoom: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2z',
+  cal: 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z',
+  cam: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-13a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  cloud: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
+  livei: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0-6a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z',
+  prev: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
+  next: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+};
+const I = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+/* ---------- server calls ---------- */
+async function post(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) { toast('沒有儲存：' + ((await r.text()) || r.status)); throw new Error(r.status); }
+  return (r.headers.get('content-type') || '').includes('json') ? r.json() : null;
+}
+let tt;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); }
+const FIELD = {fav: 'f', archived: 'ar', excluded: 'x'};
+async function setFlag(ids, key, val, msg) {
+  await post('api/media', {ids, [key]: +val});
+  for (const id of ids) byId[id][FIELD[key]] = +val;
+  toast(msg); clearSel(); rerender();
+}
+
+/* ---------- selection ---------- */
+const sel = new Set(); let anchor = null;
+function clearSel() {
+  sel.clear(); document.body.classList.remove('selecting');
+  document.querySelectorAll('.ph.on').forEach(c => c.classList.remove('on'));
+  document.querySelectorAll('.dh .ck.on').forEach(c => c.classList.remove('on'));
+}
+function toggle(it, on = !sel.has(it.id)) {
+  on ? sel.add(it.id) : sel.delete(it.id);
+  document.querySelectorAll(`.ph[data-id="${it.id}"]`).forEach(c => c.classList.toggle('on', on));
+  document.body.classList.toggle('selecting', sel.size > 0);
+  selbar();
+}
+function selbar() {
+  const b = $('#selbar'), ids = [...sel], items = ids.map(i => byId[i]);
+  const act = (icon, label, fn) => { const x = document.createElement('button'); x.className = 'ib'; x.title = label; x.setAttribute('aria-label', label); x.innerHTML = I(icon); x.onclick = fn; return x; };
+  b.innerHTML = '';
+  b.append(act('close', '取消選取', clearSel));
+  const t = document.createElement('b'); t.textContent = `已選取 ${sel.size} 項`; b.append(t);
+  const sp = document.createElement('div'); sp.className = 'sp'; b.append(sp);
+  if (route.v === 'trash') {
+    b.append(act('restore', '還原', () => setFlag(ids, 'excluded', 0, `已還原 ${ids.length} 項`)));
+    b.append(act('delf', '永久刪除', () => purge(ids)));
+    return;
+  }
+  if (route.v === 'album') b.append(act('close', '從相簿中移除', async () => {
+    const a = D.albums.find(a => a.id === route.arg);
+    await post(`api/album/${a.id}`, {remove: ids}); a.ids = a.ids.filter(i => !sel.has(i));
+    toast(`已從相簿移除 ${ids.length} 項`); clearSel(); rerender();
+  }));
+  const allFav = items.every(i => i.f), arch = route.v === 'archive';
+  b.append(act('add', '新增至相簿', () => addToAlbum(ids)));
+  b.append(act('dl', '匯出', () => exportDlg(ids, `選取的 ${ids.length} 項`)));
+  b.append(act(allFav ? 'star' : 'starO', allFav ? '取消最愛' : '加到最愛', () => setFlag(ids, 'fav', !allFav, allFav ? '已從最愛移除' : '已加到最愛')));
+  b.append(act(arch ? 'restore' : 'archive', arch ? '取消封存' : '封存', () => setFlag(ids, 'archived', !arch, arch ? `已取消封存 ${ids.length} 項` : `已封存 ${ids.length} 項`)));
+  b.append(act('trash', '移到垃圾桶', () => setFlag(ids, 'excluded', 1, `已將 ${ids.length} 項移到垃圾桶，不會匯出`)));
+}
+
+/* ---------- justified grid ---------- */
+function justified(items, width, list, target = innerWidth < 860 ? 110 : 190) {
+  const box = document.createElement('div'); box.className = 'rows';
+  let row = [], sum = 0;
+  const flush = last => {
+    if (!row.length) return;
+    const gaps = (row.length - 1) * 4, h = last ? Math.min(target, (width - gaps) / sum) : (width - gaps) / sum;
+    const r = document.createElement('div'); r.className = 'row';
+    for (const it of row) r.append(cell(it, Math.floor((it.a || 1) * h), Math.floor(h), list));
+    box.append(r); row = []; sum = 0;
+  };
+  for (const it of items) { row.push(it); sum += it.a || 1; if (sum * target + (row.length - 1) * 4 >= width) flush(false); }
+  flush(true);
+  return box;
+}
+function cell(it, w, h, list) {
+  const c = document.createElement('div'); c.className = 'ph' + (sel.has(it.id) ? ' on' : ''); c.dataset.id = it.id;
+  c.style.width = w + 'px'; c.style.height = h + 'px'; c.tabIndex = 0;
+  c.innerHTML = `<img loading="lazy" alt="" src="${thumb(it)}"><div class="ov"></div>`
+    + (D.app ? `<button class="ck" aria-label="選取">${I('check')}</button>` : '')
+    + (it.k === 'v' ? `<span class="tag">${I('video')}</span>` : it.live ? `<span class="tag">${I('livei')}</span>` : '')
+    + (it.f ? `<span class="fv">${I('star')}</span>` : '');
+  const ck = $('.ck', c);
+  if (ck) ck.onclick = e => { e.stopPropagation(); pick(it, list, e.shiftKey); };
+  c.onclick = e => (sel.size || e.shiftKey) && D.app ? pick(it, list, e.shiftKey) : open(list, it);
+  c.onkeydown = e => { if (e.key === 'Enter') c.click(); };
+  return c;
+}
+function pick(it, list, shift) {
+  if (shift && anchor && list.includes(anchor)) {
+    const [a, b] = [list.indexOf(anchor), list.indexOf(it)].sort((x, y) => x - y);
+    for (const x of list.slice(a, b + 1)) toggle(x, true);
+  } else toggle(it);
+  anchor = it;
+}
+const width = () => main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) - parseFloat(getComputedStyle(main).paddingRight);
+
+/* ---------- day timeline ---------- */
+function timeline(items, opts = {}) {
+  const days = new Map();
+  for (const it of [...items].sort((a, b) => (b.t || 0) - (a.t || 0))) push(days, dkey(it.t), it);
+  const list = [...days.values()].flat(), w = width();
+  const rail = $('#rail'); rail.innerHTML = '';
+  let lastYear = null, first = true;
+  for (const group of days.values()) {
+    const y = group[0].t ? new Date(group[0].t * 1000).getFullYear() : '未知';
+    const sec = document.createElement('section'); sec.className = 'day';
+    if (y !== lastYear) {
+      sec.id = 'y' + y; lastYear = y;
+      if (!first) { const h = document.createElement('h2'); h.className = 'year'; h.textContent = y + ' 年'; sec.append(h); }
+      const b = document.createElement('button'); b.textContent = y; b.onclick = () => document.getElementById('y' + y).scrollIntoView(); rail.append(b);
+    }
+    first = false;
+    const cs = {}; for (const it of group) if (it.pl) cs[city(it.pl)] = (cs[city(it.pl)] || 0) + 1;
+    const topCity = Object.entries(cs).sort((a, b) => b[1] - a[1])[0];
+    const dh = document.createElement('div'); dh.className = 'dh';
+    dh.innerHTML = (D.app ? `<button class="ck" aria-label="選取這一天">${I('check')}</button>` : '') + `<span>${esc(dlabel(group[0].t))}</span>` + (topCity ? `<small>${esc(topCity[0])}</small>` : '');
+    const ck = $('.ck', dh);
+    if (ck) ck.onclick = () => { const on = !group.every(i => sel.has(i.id)); group.forEach(i => toggle(i, on)); ck.classList.toggle('on', on); };
+    sec.append(dh, justified(group, w, list)); main.append(sec);
+  }
+  if (!items.length) main.insertAdjacentHTML('beforeend', `<p class="empty"><b>${esc(opts.emptyTitle || '沒有相片')}</b>${esc(opts.emptyText || '')}</p>`);
+}
+function pageTop(title, extra = '', backTo) {
+  main.insertAdjacentHTML('beforeend', `<div class="top">${backTo ? `<button class="ib" id="back" aria-label="返回">${I('back')}</button>` : ''}<h1>${esc(title)}</h1>${extra}</div>`);
+  if (backTo) $('#back').onclick = () => nav(backTo);
+}
+
+/* ---------- views ---------- */
+const NAV = [
+  ['photos', '相片', 'photo'], '-', 'h:合集',
+  ['albums', '相簿', 'album'], ['screenshots', '螢幕截圖和錄製內容', 'shot'], ['favorites', '最愛', 'starO'],
+  ['people', '人物', 'face'], ['places', '地點', 'place'], ['videos', '影片', 'video'],
+  ['archive', '封存', 'archive'], ['trash', '垃圾桶', 'trash'],
+];
+const views = {
+  photos() { timeline(D.items.filter(lib), {emptyTitle: '準備好加入相片了', emptyText: '用左側的「匯入相片」加入照片資料夾或 Google Takeout 壓縮檔。'}); },
+  favorites() { pageTop('最愛'); timeline(D.items.filter(i => live(i) && i.f), {emptyTitle: '還沒有最愛', emptyText: '在相片上按星號，就會出現在這裡。'}); },
+  videos() { pageTop('影片'); timeline(D.items.filter(i => lib(i) && i.k === 'v'), {emptyTitle: '沒有影片'}); },
+  screenshots() { pageTop('螢幕截圖和錄製內容'); timeline(D.items.filter(i => lib(i) && isShot(i)), {emptyTitle: '沒有螢幕截圖'}); },
+  archive() { pageTop('封存'); timeline(D.items.filter(i => live(i) && i.ar), {emptyTitle: '沒有封存的相片', emptyText: '封存的相片不會出現在「相片」裡，但仍會匯出。'}); },
+  trash() {
+    const n = D.items.filter(i => i.x).length;
+    pageTop('垃圾桶', '<span class="meta">選擇性匯出不包含垃圾桶；清空後，下次匯出也會從備份移除</span>'
+      + (D.app && n ? `<button class="chip" id="empty">${I('delf')}清空垃圾桶</button>` : ''));
+    if ($('#empty')) $('#empty').onclick = () => purge(null);
+    timeline(D.items.filter(i => i.x), {emptyTitle: '垃圾桶是空的'});
+  },
+  search(qs) {
+    qs = decodeURIComponent(qs); $('#q').value = qs;
+    const s = qs.trim().toLowerCase();
+    const pids = D.people.filter(p => (p.name || '').toLowerCase().includes(s)).map(p => p.id);
+    const items = D.items.filter(it => lib(it) && ((it.pl || '').toLowerCase().includes(s) || it.ppl.some(p => pids.includes(p))
+      || (it.c || '').toLowerCase().includes(s) || (it.n || '').toLowerCase().includes(s)
+      || (s === '影片' && it.k === 'v') || (s === '最愛' && it.f)));
+    pageTop(qs, `<span class="meta">${items.length} 個結果</span>`, 'photos');
+    timeline(items, {emptyTitle: '找不到相符的相片', emptyText: '試試人名、地名、檔名或說明文字。'});
+  },
+  albums() {
+    pageTop('相簿', D.app ? `<button class="chip" id="newal">${I('add')}建立相簿</button>` : '');
+    if (D.app) $('#newal').onclick = () => addToAlbum([]);
+    if (!D.albums.length) { main.insertAdjacentHTML('beforeend', '<p class="empty"><b>還沒有相簿</b>選取相片後按「＋」，就能把它們加入新相簿。</p>'); return; }
+    const g = document.createElement('div'); g.className = 'atiles';
+    for (const a of D.albums) {
+      const ids = a.ids.filter(i => byId[i] && live(byId[i]));
+      const b = document.createElement('button'); b.className = 'album';
+      b.innerHTML = `<div class="cv">${ids.length ? `<img loading="lazy" alt="" src="${thumb(byId[ids[0]])}">` : I('album')}</div><b>${esc(a.name)}</b><small>${ids.length} 個項目</small>`;
+      b.onclick = () => nav('album/' + a.id);
+      g.append(b);
+    }
+    main.append(g);
+  },
+  album(id) {
+    const a = D.albums.find(a => a.id === +id);
+    if (!a) return nav('albums');
+    const items = a.ids.map(i => byId[i]).filter(i => i && live(i));
+    const ts = items.map(i => i.t).filter(Boolean);
+    main.insertAdjacentHTML('beforeend', `<div class="top"><button class="ib" id="back" aria-label="返回">${I('back')}</button>`
+      + (D.app ? `<input class="title" id="an" value="${esc(a.name)}" aria-label="相簿名稱">` : `<h1>${esc(a.name)}</h1>`)
+      + `<span class="meta">${items.length} 個項目${ts.length ? '・' + ym(Math.min(...ts)) : ''}</span>`
+      + (D.app ? `<button class="ib" id="aexp" title="匯出相簿" aria-label="匯出相簿">${I('dl')}</button><button class="ib" id="adel" title="刪除相簿" aria-label="刪除相簿">${I('trash')}</button>` : '') + '</div>');
+    if (D.app) $('#aexp').onclick = () => exportDlg(items.map(i => i.id), `相簿「${a.name}」`);
+    $('#back').onclick = () => nav('albums');
+    if (D.app) {
+      const an = $('#an');
+      an.onkeydown = e => { if (e.key === 'Enter') an.blur(); };
+      an.onchange = async () => { const name = an.value.trim(); if (!name) return; await post(`api/album/${a.id}`, {name}); a.name = name; toast('相簿名稱已更新'); };
+      $('#adel').onclick = () => confirmDlg(`要刪除「${a.name}」嗎？`, '只會刪除相簿，相片本身會保留。', '刪除', async () => {
+        await post(`api/album/${a.id}`, {delete: true}); D.albums = D.albums.filter(x => x !== a); toast('已刪除相簿'); nav('albums');
+      });
+    }
+    timeline(items, {emptyTitle: '相簿是空的', emptyText: '在「相片」選取相片後按「＋」加入這本相簿。'});
+  },
+  people() {
+    pageTop('人物');
+    const photos = peoplePhotos(), n = p => (photos[p.id] || []).length;
+    const ps = D.people.filter(p => D.app ? (p.name || n(p) >= 3) : n(p) >= 1)
+      .sort((a, b) => (a.hidden - b.hidden) || (!!b.name - !!a.name) || n(b) - n(a));
+    if (!ps.length) { main.insertAdjacentHTML('beforeend', '<p class="empty"><b>還沒有人物</b>先執行人臉辨識：python -m photomgr faces</p>'); return; }
+    const g = document.createElement('div'); g.className = 'tiles';
+    for (const p of ps) {
+      const b = document.createElement('button'); b.className = 'tile' + (p.hidden ? ' hid' : '');
+      const cover = faceOf[p.id] || (photos[p.id]?.[0] ? thumb(photos[p.id][0]) : '');
+      b.innerHTML = `<img loading="lazy" alt="" src="${cover}"><span>${esc(p.name || '')}${!p.name ? '<small>新增名字</small>' : ''}<small>${n(p)} 張${p.hidden ? '・已隱藏' : ''}</small></span>`;
+      b.onclick = () => nav('person/' + p.id);
+      g.append(b);
+    }
+    main.append(g);
+  },
+  person(id) {
+    const p = D.people.find(p => p.id === +id);
+    if (!p) return nav('people');
+    const items = (peoplePhotos()[p.id] || []).filter(lib);
+    main.insertAdjacentHTML('beforeend', `<div class="top"><button class="ib" id="back" aria-label="返回">${I('back')}</button>
+      <img class="avatar" alt="" src="${faceOf[p.id] || (items[0] ? thumb(items[0]) : '')}">`
+      + (D.app ? `<input class="title" id="nm" placeholder="新增名字" value="${esc(p.name || '')}" aria-label="名字">` : `<h1>${esc(p.name)}</h1>`)
+      + `<span class="meta">${items.length} 張相片</span></div>`);
+    $('#back').onclick = () => nav('people');
+    if (D.app) {
+      const nm = $('#nm');
+      nm.onkeydown = e => { if (e.key === 'Enter') nm.blur(); };
+      nm.onchange = async () => {
+        const name = nm.value.trim(); await post(`api/person/${p.id}`, {name});
+        p.name = name || null; pname[p.id] = p.name; toast(name ? `已命名為「${name}」` : '已清除名字');
+      };
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const others = D.people.filter(q => q.id !== p.id && q.name && !q.hidden).sort((a, b) => a.name.localeCompare(b.name));
+      acts.innerHTML = `<label class="chip">合併到 <select id="mg"><option value="">選擇人物</option>${others.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select></label>
+        <button class="chip" id="hd">${p.hidden ? '取消隱藏' : '隱藏這個人'}</button><button class="chip" id="mf">管理臉孔</button><button class="chip" id="pexp">${I('dl')}匯出這個人的相片</button>`;
+      $('#pexp', acts).onclick = () => exportDlg(items.map(i => i.id), `「${p.name || '這個人'}」的相片`);
+      $('#mg', acts).onchange = async e => {
+        if (!e.target.value) return;
+        const dst = +e.target.value;
+        await post('api/merge', {src: p.id, dst});
+        for (const f of D.faces) if (f[2] === p.id) f[2] = dst;
+        for (const it of D.items) if (it.ppl.includes(p.id)) it.ppl = [...new Set(it.ppl.map(x => x === p.id ? dst : x))];
+        D.people = D.people.filter(q => q !== p); toast(`已合併到「${pname[dst]}」`); nav('person/' + dst);
+      };
+      $('#hd', acts).onclick = async () => { const h = p.hidden ? 0 : 1; await post(`api/person/${p.id}`, {hidden: h}); p.hidden = h; toast(h ? '已隱藏' : '已取消隱藏'); rerender(); };
+      const strip = document.createElement('div'); strip.className = 'strip'; strip.hidden = true;
+      $('#mf', acts).onclick = () => {
+        strip.hidden = !strip.hidden;
+        if (strip.childElementCount) return;
+        for (const f of D.faces) if (f[2] === p.id) {
+          const s = document.createElement('span');
+          s.innerHTML = `<img loading="lazy" alt="" src="faces/${f[0]}.jpg"><button title="不是這個人" aria-label="不是這個人">${I('close')}</button>`;
+          $('button', s).onclick = async () => { await post(`api/face/${f[0]}/remove`, {}); f[2] = null; s.remove(); };
+          strip.append(s);
+        }
+      };
+      main.append(acts, strip);
+    }
+    timeline(items);
+  },
+  places() {
+    pageTop('地點');
+    const groups = placeGroups();
+    if (!groups.length) { main.insertAdjacentHTML('beforeend', '<p class="empty"><b>看遍天下美景</b>這裡會顯示按照地點分組的相片</p>'); return; }
+    const g = document.createElement('div'); g.className = 'tiles';
+    if (hasMap()) {
+      const m = document.createElement('button'); m.className = 'tile';
+      m.innerHTML = '<div class="mini"></div><span>在地圖上查看</span>'; m.onclick = () => nav('map'); g.append(m);
+      requestAnimationFrame(() => {
+        const mm = L.map($('.mini', m), {zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, keyboard: false});
+        tiles(mm); heat(D.items.filter(i => lib(i) && i.lat != null)).addTo(mm); mm.fitBounds(bounds(D.items.filter(lib)), {padding: [8, 8]});
+      });
+    }
+    for (const p of groups) {
+      const b = document.createElement('button'); b.className = 'tile';
+      b.innerHTML = `<img loading="lazy" alt="" src="${thumb(p.items[0])}"><span>${esc(p.name)}<small>${p.items.length} 張</small></span>`;
+      b.onclick = () => nav('place/' + encodeURIComponent(p.name));
+      g.append(b);
+    }
+    main.append(g);
+  },
+  place(name) {
+    name = decodeURIComponent(name);
+    const items = D.items.filter(it => lib(it) && city(it.pl) === name);
+    const ts = items.map(i => i.t).filter(Boolean);
+    pageTop(name, `<span class="meta">${esc(region(items[0]?.pl))}・${items.length} 張${ts.length ? `・${ym(Math.min(...ts))} – ${ym(Math.max(...ts))}` : ''}</span>`, 'places');
+    timeline(items);
+  },
+  map() {
+    pageTop('地圖', '', 'places');
+    if (!hasMap()) { main.insertAdjacentHTML('beforeend', '<p class="empty"><b>地圖需要網路</b>連上網路後重新整理，或改用「地點」瀏覽。</p>'); return; }
+    const geo = D.items.filter(i => lib(i) && i.lat != null);
+    main.insertAdjacentHTML('beforeend', '<div class="mapwrap"><div id="map"></div><div id="sel"></div></div>');
+    const m = L.map('map'); tiles(m);
+    const hl = heat(geo), cl = pins(geo);
+    const layer = () => { if (m.getZoom() >= 11) { m.removeLayer(hl); m.addLayer(cl); } else { m.removeLayer(cl); m.addLayer(hl); } };
+    let shown = 120;
+    const list = () => {
+      const bb = m.getBounds(), inView = geo.filter(i => bb.contains([i.lat, i.lon])).sort((a, b) => (b.t || 0) - (a.t || 0));
+      const cs = {}; for (const it of inView) cs[city(it.pl)] = (cs[city(it.pl)] || 0) + 1;
+      const names = Object.entries(cs).sort((a, c) => c[1] - a[1]).slice(0, 3).map(e => e[0]).join('、');
+      const s = $('#sel'); s.innerHTML = `<h2>${esc(names || '這個區域沒有相片')}<small>此區域有 ${inView.length} 張相片</small></h2>`;
+      s.append(justified(inView.slice(0, shown), s.clientWidth - 12, inView, 110));
+      if (inView.length > shown) {
+        const mo = document.createElement('button'); mo.className = 'btn ghost more'; mo.textContent = `顯示更多（還有 ${inView.length - shown} 張）`;
+        mo.onclick = () => { shown += 240; list(); }; s.append(mo);
+      }
+    };
+    m.on('zoomend', layer); m.on('moveend', () => { shown = 120; list(); });
+    m.fitBounds(bounds(geo), {padding: [24, 24]}); layer(); list();
+  },
+};
+function peoplePhotos() {
+  const photos = {};
+  for (const it of D.items) for (const p of it.ppl) (photos[p] ||= []).push(it);
+  const hidden = new Set(D.people.filter(p => p.hidden).map(p => p.id));
+  for (const [, mid, pid] of D.faces || []) if (hidden.has(pid) && byId[mid] && !(photos[pid] ||= []).includes(byId[mid])) photos[pid].push(byId[mid]);
+  for (const k in photos) photos[k].sort((a, b) => (b.t || 0) - (a.t || 0));
+  return photos;
+}
+function placeGroups() {
+  const g = new Map();
+  for (const it of D.items) if (lib(it) && it.pl) push(g, city(it.pl), it);
+  return [...g].map(([name, items]) => ({name, items: items.sort((a, b) => (b.t || 0) - (a.t || 0))})).sort((a, b) => b.items.length - a.items.length);
+}
+const hasMap = () => !!(window.L && L.markerClusterGroup);
+const tiles = m => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(m);
+const bounds = items => L.latLngBounds(items.filter(i => i.lat != null).map(i => [i.lat, i.lon]));
+const heat = items => L.heatLayer ? L.heatLayer(items.map(i => [i.lat, i.lon, .6]), {radius: 18, blur: 20, minOpacity: .35, maxZoom: 12}) : pins(items);
+function pins(items) {
+  const pin = (it, n) => L.divIcon({className: '', iconSize: [56, 56], iconAnchor: [28, 28], html: `<div class="pin" style="background-image:url('${thumb(it)}')">${n > 1 ? `<b>${n}</b>` : ''}</div>`});
+  const cl = L.markerClusterGroup({showCoverageOnHover: false, maxClusterRadius: 70, iconCreateFunction: c => { const ms = c.getAllChildMarkers(); return pin(ms[0].it, ms.length); }});
+  for (const it of items) { const mk = L.marker([it.lat, it.lon], {icon: pin(it, 1)}); mk.it = it; mk.on('click', () => open([it], it)); cl.addLayer(mk); }
+  return cl;
+}
+
+/* ---------- dialogs ---------- */
+const dlg = $('#dlg');
+function exportDlg(ids, label) {
+  if (ids && !ids.length) return toast('這個範圍沒有相片');
+  dlg.innerHTML = `<h3>匯出${esc(label)}</h3>
+    <p>${ids ? `${ids.length} 個項目會複製成一個新的相簿資料夾（含原況影片、人物、相簿和瀏覽頁）。`
+      : '整個相簿會複製到新位置，成為一份完整的備份，可以帶到別台電腦用。'}<br>請選空資料夾；同一個位置再匯出一次只會補上變動的部分。</p>
+    <input id="xt" placeholder="例如 E:\\相簿備份" aria-label="匯出位置">
+    <div class="row2"><button class="btn ghost" id="no">取消</button><button class="btn" id="ok">開始匯出</button></div>`;
+  $('#no', dlg).onclick = () => dlg.close();
+  const go = async () => {
+    const target = $('#xt', dlg).value.trim();
+    if (!target) return $('#xt', dlg).focus();
+    dlg.close();
+    await post('api/export', ids ? {target, ids} : {target});
+    toast(`開始匯出${label}，進度在左側選單`); clearSel(); exportPoll();
+  };
+  $('#ok', dlg).onclick = go;
+  $('#xt', dlg).onkeydown = e => { if (e.key === 'Enter') go(); };
+  dlg.showModal(); $('#xt', dlg).focus();
+}
+function confirmDlg(title, text, ok, fn) {
+  dlg.innerHTML = `<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row2"><button class="btn ghost" id="no">取消</button><button class="btn" id="ok">${esc(ok)}</button></div>`;
+  $('#no', dlg).onclick = () => dlg.close();
+  $('#ok', dlg).onclick = () => { dlg.close(); fn(); };
+  dlg.showModal();
+}
+function addToAlbum(ids) {
+  dlg.innerHTML = `<h3>${ids.length ? `將 ${ids.length} 個項目新增至` : '建立相簿'}</h3>
+    <input id="nal" placeholder="新相簿名稱" aria-label="新相簿名稱"><div class="row2"><button class="btn ghost" id="no">取消</button><button class="btn" id="mk">建立相簿</button></div>
+    ${ids.length && D.albums.length ? '<h3 style="font-size:15px;margin:20px 0 8px">或加入現有相簿</h3><div class="opts" id="opts"></div>' : ''}`;
+  const opts = $('#opts', dlg);
+  if (opts) for (const a of D.albums) {
+    const cov = a.ids.find(i => byId[i]);
+    const b = document.createElement('button'); b.className = 'opt';
+    b.innerHTML = (cov ? `<img alt="" src="${thumb(byId[cov])}">` : `<span class="nb">${I('album')}</span>`) + `<span>${esc(a.name)}<br><small>${a.ids.length} 個項目</small></span>`;
+    b.onclick = async () => { dlg.close(); await post(`api/album/${a.id}`, {add: ids}); a.ids = [...new Set([...a.ids, ...ids])]; toast(`已新增至「${a.name}」`); clearSel(); rerender(); };
+    opts.append(b);
+  }
+  $('#no', dlg).onclick = () => dlg.close();
+  const mk = async () => {
+    const name = $('#nal', dlg).value.trim() || '未命名相簿'; dlg.close();
+    const r = await post('api/album', {name, ids}); D.albums.unshift({id: r.id, name, ids: [...ids]});
+    toast(`已建立「${name}」`); clearSel(); nav('album/' + r.id);
+  };
+  $('#mk', dlg).onclick = mk;
+  $('#nal', dlg).onkeydown = e => { if (e.key === 'Enter') mk(); };
+  dlg.showModal(); $('#nal', dlg).focus();
+}
+
+/* ---------- viewer ---------- */
+let vlist = [], vi = 0, minimap;
+function open(list, it) { vlist = list; vi = list.indexOf(it); show(); V.classList.add('on'); document.body.style.overflow = 'hidden'; }
+function shut() { V.classList.remove('on'); $('#stage').innerHTML = ''; document.body.style.overflow = ''; rerender(); }
+function show() {
+  const it = vlist[vi], src = enc(it.src), st = $('#stage');
+  st.className = 'stage';
+  st.innerHTML = (it.k === 'v' ? `<video src="${enc(it.pv) || src}" controls autoplay></video>` : `<img alt="" src="${src}" onerror="this.onerror=null;this.src='${thumb(it)}'">`)
+    + `<div class="vtop"><button class="ib" data-a="close" aria-label="返回">${I('back')}</button><div class="sp"></div>`
+    + (it.k !== 'v' ? `<button class="ib" data-a="zoom" title="縮放" aria-label="縮放">${I('zoom')}</button>` : '')
+    + `<button class="ib" data-a="info" title="資訊" aria-label="資訊">${I('info')}</button>`
+    + (D.app ? `<button class="ib${it.f ? ' on' : ''}" data-a="fav" title="${it.f ? '取消最愛' : '加到最愛'}" aria-label="最愛">${I(it.f ? 'star' : 'starO')}</button>`
+      + (it.x ? `<button class="ib" data-a="purge" title="永久刪除" aria-label="永久刪除">${I('delf')}</button>` : '')
+      + `<button class="ib" data-a="trash" title="${it.x ? '還原' : '移到垃圾桶'}" aria-label="${it.x ? '還原' : '移到垃圾桶'}">${I(it.x ? 'restore' : 'trash')}</button>` : '')
+    + `<button class="ib" data-a="more" title="更多選項" aria-label="更多選項">${I('more')}</button></div>`
+    + `<div class="menu" id="vmenu"><a href="${src}" download="${esc(it.n || '')}">下載原始檔</a>`
+    + (it.live ? `<a href="${enc(it.lpv || it.live)}" target="_blank">播放原況影片</a>` : '')
+    + (D.app ? `<button data-a="arch">${it.ar ? '取消封存' : '封存'}</button><button data-a="album">新增至相簿</button>` : '') + '</div>'
+    + (vi > 0 ? `<button class="nav p" data-a="prev" aria-label="上一張">${I('prev')}</button>` : '')
+    + (vi < vlist.length - 1 ? `<button class="nav n" data-a="next" aria-label="下一張">${I('next')}</button>` : '');
+  const vid = st.querySelector('video');
+  if (vid) {
+    vid.onloadedmetadata = () => {
+      if (!vid.videoWidth) toast('這個瀏覽器解不了這部影片的畫面（HEVC）。請到 chrome://settings/system 開啟「使用圖形加速功能」，重新啟動瀏覽器後再試。');
+    };
+    // Slow-motion: normal speed at both ends, slowed in the middle, like the phone plays it.
+    // ponytail: fixed 15%-85% slow section; the phone's own edit points live in its Photos app, not the file
+    if (it.sl) vid.ontimeupdate = () => {
+      const p = vid.currentTime / vid.duration;
+      vid.playbackRate = p > 0.15 && p < 0.85 ? it.sl : 1;
+    };
+  }
+  st.onclick = async e => {
+    if (e.target.tagName === 'IMG' && st.classList.contains('zoom')) return st.classList.remove('zoom');
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a) return;
+    if (a === 'close') shut();
+    if (a === 'prev') step(-1);
+    if (a === 'next') step(1);
+    if (a === 'info') { V.classList.toggle('det'); panel(); }
+    if (a === 'zoom') st.classList.toggle('zoom');
+    if (a === 'more') $('#vmenu').classList.toggle('on');
+    if (a === 'album') addToAlbum([it.id]);
+    const flip = async (key, msgOn, msgOff) => {
+      const v = it[FIELD[key]] ? 0 : 1; await post('api/media', {ids: [it.id], [key]: v}); it[FIELD[key]] = v; toast(v ? msgOn : msgOff); show();
+    };
+    if (a === 'fav') flip('fav', '已加到最愛', '已從最愛移除');
+    if (a === 'arch') flip('archived', '已封存', '已取消封存');
+    if (a === 'purge') purge([it.id], () => { vlist = vlist.filter(x => x !== it); if (!vlist.length) return shut(); vi = Math.min(vi, vlist.length - 1); show(); });
+    if (a === 'trash') flip('excluded', '已移到垃圾桶，不會匯出', '已還原');
+  };
+  panel();
+}
+async function panel() {
+  if (!V.classList.contains('det')) return;
+  const it = vlist[vi], pn = $('#panel'), d = it.t ? new Date(it.t * 1000) : null;
+  const who = it.ppl.filter(p => pname[p]).map(p => `<button data-p="${p}"><img alt="" src="${faceOf[p] || thumb(it)}">${esc(pname[p])}</button>`).join('');
+  pn.innerHTML = `<div class="ph-top"><button class="ib" id="pclose" aria-label="關閉資訊">${I('close')}</button><h4>資訊</h4></div>`
+    + (D.app ? `<textarea id="cap" rows="1" placeholder="新增說明" aria-label="說明">${esc(it.c || '')}</textarea>` : it.c ? `<p style="margin:4px 24px 16px">${esc(it.c)}</p>` : '')
+    + (who ? `<h5>人物</h5><div class="who">${who}</div>` : '')
+    + '<h5>詳細資料</h5>'
+    + `<div class="ln">${I('cal')}<div>${d ? `${d.getMonth() + 1}月${d.getDate()}日` : '未知日期'}<small>${d ? `${d.getFullYear()}年・週${WD[d.getDay()]}・${d.toLocaleTimeString('zh-TW', {hour: 'numeric', minute: '2-digit'})}` : ''}</small></div></div>`
+    + '<div id="exif"></div>'
+    + `<div class="ln">${I('photo')}<div>${esc(it.n || '')}<small id="dims">${gb(it.s || 0)}</small></div></div>`
+    + (it.pl ? `<div class="ln">${I('place')}<div>${esc(city(it.pl))}<small>${esc(region(it.pl))}</small></div></div>` + (hasMap() ? '<div class="pmap" id="pmap"></div>' : '') : '')
+    + (it.ar ? `<div class="ln">${I('archive')}<div>已封存</div></div>` : '');
+  $('#pclose').onclick = () => V.classList.remove('det');
+  pn.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { shut(); nav('person/' + b.dataset.p); });
+  const cap = $('#cap');
+  if (cap) cap.onchange = async () => { const c = cap.value.trim(); await post('api/media', {ids: [it.id], caption: c}); it.c = c || null; toast('說明已儲存'); };
+  if ($('#pmap')) {
+    minimap?.remove();
+    minimap = L.map('pmap', {zoomControl: false, attributionControl: false}).setView([it.lat, it.lon], 13);
+    tiles(minimap); L.marker([it.lat, it.lon]).addTo(minimap);
+  }
+  if (D.app) {
+    const r = await (await fetch(`api/info/${it.id}`)).json();
+    if (vlist[vi] !== it || !$('#exif')) return;
+    const bits = [r.f && 'ƒ/' + r.f.toFixed(2).replace(/0$/, ''), r.exp && (r.exp < 1 ? '1/' + Math.round(1 / r.exp) : r.exp + ' 秒'), r.focal && r.focal.toFixed(2) + ' mm', r.iso && 'ISO ' + r.iso].filter(Boolean);
+    if (r.camera || bits.length) $('#exif').innerHTML = `<div class="ln">${I('cam')}<div>${esc(r.camera || '相機')}<small>${bits.join('　')}</small></div></div>`;
+    if (r.w) $('#dims').textContent = `${(r.w * r.h / 1e6).toFixed(1)} MP　${r.w} × ${r.h}　${gb(r.size)}`;
+  }
+}
+const step = d => { vi = Math.max(0, Math.min(vlist.length - 1, vi + d)); show(); };
+document.addEventListener('keydown', e => {
+  if (V.classList.contains('on')) {
+    if (e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Escape') shut();
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'i') { V.classList.toggle('det'); panel(); }
+    if (e.key === 's' && D.app) $('[data-a=fav]')?.click();
+    if (e.key === 'Delete' && D.app) $('[data-a=trash]')?.click();
+  } else if (e.key === 'Escape' && sel.size) clearSel();
+  else if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
+});
+
+/* ---------- search box ---------- */
+const q = $('#q'), sugg = $('#sugg');
+q.oninput = () => {
+  const s = q.value.trim().toLowerCase(), photos = peoplePhotos();
+  const ps = D.people.filter(p => p.name && !p.hidden && (!s || p.name.toLowerCase().includes(s)))
+    .sort((a, b) => (photos[b.id]?.length || 0) - (photos[a.id]?.length || 0)).slice(0, 12);
+  const pl = placeGroups().filter(g => !s || g.name.toLowerCase().includes(s)).slice(0, 12);
+  const cats = [['favorites', '最愛', 'starO'], ['videos', '影片', 'video'], ['screenshots', '螢幕截圖', 'shot'], ['albums', '相簿', 'album']];
+  sugg.innerHTML = (ps.length ? `<h5>人物</h5><div class="rowx">${ps.map(p => `<button class="sp-it" data-go="person/${p.id}"><img alt="" src="${faceOf[p.id] || ''}">${esc(p.name)}</button>`).join('')}</div>` : '')
+    + (pl.length ? `<h5>地點</h5><div class="rowx">${pl.map(g => `<button class="sp-it sq" data-go="place/${encodeURIComponent(g.name)}"><img alt="" src="${thumb(g.items[0])}">${esc(g.name)}</button>`).join('')}</div>` : '')
+    + (!s ? `<h5>類別</h5><div class="rowx">${cats.map(([v, l, ic]) => `<button class="sp-it sq" data-go="${v}"><span style="display:grid;place-items:center;width:72px;height:72px;margin:0 auto 6px;border-radius:12px;background:var(--chip)">${I(ic)}</span>${l}</button>`).join('')}</div>` : '')
+    + (s ? `<h5>按 Enter 搜尋「${esc(q.value.trim())}」</h5>` : '');
+  sugg.classList.add('has');
+};
+q.onfocus = q.oninput;
+sugg.onmousedown = e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); q.blur(); nav(b.dataset.go); } };
+q.onkeydown = e => {
+  if (e.key === 'Enter' && q.value.trim()) { q.blur(); nav('search/' + encodeURIComponent(q.value.trim())); }
+  if (e.key === 'Escape') q.blur();
+};
+
+/* ---------- nav, routing ---------- */
+const navEl = $('#nav');
+for (const n of NAV) {
+  if (n === '-') { navEl.insertAdjacentHTML('beforeend', '<hr>'); continue; }
+  if (typeof n === 'string') { navEl.insertAdjacentHTML('beforeend', `<h6>${n.slice(2)}</h6>`); continue; }
+  if (!D.app && n[0] === 'trash') continue;
+  const b = document.createElement('button'); b.dataset.v = n[0]; b.title = n[1];
+  b.innerHTML = I(n[2]) + `<span class="lbl">${n[1]}</span>`; b.onclick = () => nav(n[0]); navEl.append(b);
+}
+const route = {v: 'photos', arg: null};
+const PARENT = {album: 'albums', person: 'people', place: 'places', map: 'places', search: 'photos'};
+function nav(h) { if (location.hash.slice(1) === h) rerender(false); else location.hash = h; }
+function rerender(keepScroll = true) {
+  const y = scrollY, h = location.hash.slice(1) || 'photos';
+  const [v, ...rest] = h.split('/'), arg = rest.join('/');
+  const fn = Object.hasOwn(views, v) ? v : 'photos';
+  route.v = fn; route.arg = fn === 'album' || fn === 'person' ? +arg : arg;
+  navEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (PARENT[fn] || fn)));
+  if (innerWidth < 860) document.body.classList.remove('wide');
+  if (fn !== 'search') q.value = '';
+  main.innerHTML = ''; $('#rail').innerHTML = '';
+  views[fn](arg);
+  scrollTo(0, keepScroll ? y : 0);
+}
+addEventListener('hashchange', () => { clearSel(); rerender(false); });
+$('#burger').onclick = () => {
+  document.body.classList.toggle('wide'); localStorage.wide = document.body.classList.contains('wide') ? '1' : '';
+  setTimeout(() => route.v !== 'map' && rerender(), 220);
+};
+if (localStorage.wide && innerWidth >= 860) document.body.classList.add('wide');
+document.documentElement.classList.toggle('dark', localStorage.theme ? localStorage.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+$('#theme').onclick = () => { localStorage.theme = document.documentElement.classList.toggle('dark') ? 'dark' : 'light'; };
+let rt, lw = innerWidth;
+addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth !== lw && route.v !== 'map') { lw = innerWidth; rerender(); } }, 200); });
+
+/* ---------- sidebar footer: storage + export ---------- */
+const foot = $('#foot');
+const used = D.items.reduce((n, i) => n + (i.s || 0), 0), keep = D.items.filter(live).reduce((n, i) => n + (i.s || 0), 0);
+foot.innerHTML = `<div style="display:flex;gap:12px;align-items:center;margin-top:8px">${I('cloud')}<span>儲存空間</span></div>
+  <div class="bar"><i style="width:${used ? 100 * keep / used : 0}%"></i></div><div style="margin-top:6px">${gb(keep)}，垃圾桶 ${gb(used - keep)}</div>`;
+if (D.app) {
+  const places = placeGroups().map(g => g.name);
+  foot.insertAdjacentHTML('beforeend', `<b>匯出相簿</b>
+    <label style="display:block;margin:4px 0">範圍 <select id="xmode" style="margin-left:6px">
+      <option value="all">全部（完整備份）</option><option value="date">日期區間</option><option value="place">地點</option></select></label>
+    <div id="xdate" hidden><input type="date" id="xfrom" aria-label="從"><input type="date" id="xto" aria-label="到" style="margin-top:4px"></div>
+    <div id="xplace" hidden><select id="xpl" aria-label="地點" style="width:100%;height:36px">${places.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
+    <button class="btn" id="go" style="margin-top:8px">選擇位置並匯出</button>
+    <div class="bar"><i id="pb"></i></div><div id="st" style="margin-top:6px"></div>
+    <div style="margin-top:8px">也可以在選取的相片、相簿或人物頁面按「匯出」。</div>
+    ${D.lib ? `<div style="margin-top:12px;word-break:break-all">目前相簿：${esc(D.lib)}</div>` : ''}`);
+  const st = $('#st'), pb = $('#pb'), btn = $('#go'), mode = $('#xmode');
+  mode.onchange = () => { $('#xdate').hidden = mode.value !== 'date'; $('#xplace').hidden = mode.value !== 'place'; };
+  window.exportPoll = async () => {
+    const s = await (await fetch('api/export')).json();
+    if (s.total) pb.style.width = (100 * s.done / s.total) + '%';
+    st.textContent = s.error ? '匯出失敗：' + s.error : s.finished ? `匯出完成，共 ${s.total} 項` : s.running ? `已複製 ${s.done} / ${s.total}` : '';
+    btn.disabled = !!s.running;
+    if (s.running) setTimeout(exportPoll, 1000);
+  };
+  btn.onclick = () => {
+    if (mode.value === 'all') return exportDlg(null, '整個相簿');
+    if (mode.value === 'place') {
+      const n = $('#xpl').value;
+      return exportDlg(D.items.filter(i => live(i) && city(i.pl) === n).map(i => i.id), `地點「${n}」`);
+    }
+    const f = $('#xfrom').value, t = $('#xto').value;
+    if (!f || !t) { st.textContent = '先選開始和結束日期'; return; }
+    const a = new Date(f + 'T00:00').getTime() / 1000, b = new Date(t + 'T23:59:59').getTime() / 1000;
+    exportDlg(D.items.filter(i => live(i) && i.t >= a && i.t <= b).map(i => i.id), `${f} 到 ${t}`);
+  };
+  exportPoll();
+
+  foot.insertAdjacentHTML('afterbegin', `<b style="margin-top:4px">匯入相片</b><input id="src" placeholder="資料夾或 Takeout 壓縮檔路徑" aria-label="匯入來源">
+    <button class="btn" id="imp" style="margin-top:8px">開始匯入</button><div class="bar"><i id="ipb"></i></div><div id="ist" style="margin:6px 0 12px"></div>`);
+  const ist = $('#ist'), ipb = $('#ipb'), ibtn = $('#imp');
+  const ipoll = async () => {
+    const s = await (await fetch('api/import')).json();
+    ipb.style.width = s.total ? (100 * s.done / s.total) + '%' : s.finished ? '100%' : '0';
+    ist.textContent = s.error ? '匯入失敗：' + s.error
+      : s.finished ? `完成：新增 ${s.added} 項，略過 ${s.skipped} 個重複檔`
+      : s.running ? `${s.stage}${s.total ? `　${s.done} / ${s.total}` : ''}` : '';
+    ibtn.disabled = !!s.running;
+    if (s.running) setTimeout(ipoll, 1000);
+    else if (s.finished && s.added && !ist.querySelector('button')) {
+      const r = document.createElement('button'); r.className = 'btn ghost'; r.style.marginTop = '8px';
+      r.textContent = '重新整理以顯示新相片'; r.onclick = () => location.reload(); ist.append(document.createElement('br'), r);
+    }
+  };
+  ibtn.onclick = async () => {
+    const source = $('#src').value.trim();
+    if (!source) { ist.textContent = '先輸入路徑，例如 E:\\DCIM 或 D:\\takeout-xxx.zip'; return; }
+    await post('api/import', {source}); ipoll();
+  };
+  ipoll();
+}
+rerender(false);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+pillow
+pillow_heif
+opencv-python>=4.9
+numpy
+scikit-learn
+reverse_geocoder
+piexif
+fastapi
+uvicorn
+pytest

@@ -2,6 +2,11 @@
 
 New files are copied into the library's YYYY/YYYY-MM_place/ folders (library.materialize), so the
 source (phone, SD card, Takeout zips) can be removed afterwards. Then thumbs/faces/web run on the new rows only.
+
+Importing the library folder itself is a rescan: files already inside it are indexed where they are
+(no copying, the user's own folder layout is kept), and files deleted from it outside the app are
+dropped from the index. The server runs this scan on start, so the library can simply be the folder
+someone already keeps their photos in.
 """
 import io
 import json
@@ -12,7 +17,7 @@ from pathlib import Path
 from PIL import Image
 
 from . import faces, ingest, library, places, thumbs, webvideo
-from .db import connect
+from .db import LIB, connect
 
 MEDIA = ingest.PHOTO | ingest.VIDEO | {'.heif', '.webp', '.m4v', '.3gp', '.avi'}
 VIDEOS = ingest.VIDEO | {'.m4v', '.3gp', '.avi'}
@@ -75,29 +80,64 @@ def video_meta(path):
     return ts, lat, lon
 
 
+def in_library(src):
+    try:
+        return LIB is not None and src.resolve().is_relative_to(LIB.resolve())
+    except OSError:
+        return False
+
+
+def drop_missing(con, state):
+    """Library files deleted outside the app (Explorer, another program) leave the index too."""
+    from . import trash
+    rows = con.execute("SELECT id, path FROM media WHERE zip='' AND excluded<2").fetchall()
+    gone = [r['id'] for r in rows if not (LIB / r['path']).exists()]
+    # A drive that is half-unplugged or a renamed top folder must not wipe the index.
+    if not gone or len(gone) > max(20, len(rows) // 2):
+        state['missing'] = len(gone)
+        return
+    con.execute(f"UPDATE media SET excluded=1 WHERE id IN ({','.join('?' * len(gone))})", gone)
+    state['removed'] = trash.purge(con, set(gone))
+
+
 def import_folder(src, state):
-    """Register every photo/video under src (read in place, zip='@file'); library.materialize copies them in."""
-    files = sorted(p for p in src.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA)
+    """Register every photo/video under src. Outside the library: read in place (zip='@file') and
+    library.materialize copies them in. Inside the library: indexed where they are (zip='', relative path)."""
+    inside = in_library(src)
+    lib = LIB.resolve() if inside else None
+    files = sorted(p for p in src.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA
+                   and not (inside and p.resolve().relative_to(lib).parts[0] == '_index'))
     state.update(stage='讀取相片', total=len(files), done=0)
     con = connect()
-    # Duplicate = same filename + same byte size as something already in the library.
-    # ponytail: name+size, not a content hash, so the library needn't be re-read; hash if false matches show up
-    known = {(r['name'].lower(), r['size']) for r in con.execute('SELECT name, size FROM media')}
+    if inside:
+        drop_missing(con, state)
+        # same place = same file; tombstones (deleted in the app) keep their path, so they stay out
+        known_path = {r['path'] for r in con.execute("SELECT path FROM media WHERE zip=''")}
+    else:
+        # Duplicate = same filename + same byte size as something already in the library.
+        # ponytail: name+size, not a content hash, so the library needn't be re-read; hash if false matches show up
+        known = {(r['name'].lower(), r['size']) for r in con.execute('SELECT name, size FROM media')}
     rows, photo_at = [], {}
     for i, p in enumerate(files):
         state['done'] = i + 1
         size = p.stat().st_size
-        if (p.name.lower(), size) in known:
-            state['skipped'] += 1
-            continue
-        known.add((p.name.lower(), size))
+        if inside:
+            path = p.resolve().relative_to(lib).as_posix()
+            if path in known_path:
+                continue
+        else:
+            path = str(p)
+            if (p.name.lower(), size) in known:
+                state['skipped'] += 1
+                continue
+            known.add((p.name.lower(), size))
         video = p.suffix.lower() in VIDEOS
         ts, lat, lon = video_meta(p) if video else photo_meta(p.read_bytes())
         ts = ts or ingest.filename_time(p.name) or int(p.stat().st_mtime)
-        rows.append(dict(zip='@file', path=str(p), name=p.name, kind='video' if video else 'photo',
+        rows.append(dict(zip='' if inside else '@file', path=path, name=p.name, kind='video' if video else 'photo',
                          size=size, taken_at=ts, lat=lat, lon=lon, src=p))
         if not video:
-            photo_at[(p.parent, p.stem.lower())] = str(p)
+            photo_at[(p.parent, p.stem.lower())] = path
     with con:
         n0 = con.total_changes
         con.executemany('INSERT OR IGNORE INTO media(zip,path,name,kind,size,taken_at,lat,lon) '
@@ -132,6 +172,8 @@ def run(src, state):
              ('產生縮圖', thumbs.run), ('辨識人臉', faces.run), ('轉換影片', webvideo.run),
              ('更新瀏覽頁', library.write_viewer)]
     for stage, step in steps:
+        if step is library.write_viewer and not (state['added'] or state.get('removed')):
+            continue  # nothing changed; rebuilding the read-only page is slow on big libraries
         state['stage'] = stage
         step()
     state['stage'] = '完成'

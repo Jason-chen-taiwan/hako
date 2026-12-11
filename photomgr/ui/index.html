@@ -866,17 +866,18 @@ if (D.app) {
   exportPoll();
 
   foot.insertAdjacentHTML('afterbegin', `<b style="margin-top:4px">匯入相片</b><input id="src" placeholder="資料夾或 Takeout 壓縮檔路徑" aria-label="匯入來源">
-    <button class="btn" id="imp" style="margin-top:8px">開始匯入</button><div class="bar"><i id="ipb"></i></div><div id="ist" style="margin:6px 0 12px"></div>`);
+    <button class="btn" id="imp" style="margin-top:8px">開始匯入</button>${D.lib ? '<button class="btn ghost" id="rescan" style="margin-top:8px" title="找出直接放進相簿資料夾、或在資料夾外被刪除的檔案">重新掃描相簿資料夾</button>' : ''}<div class="bar"><i id="ipb"></i></div><div id="ist" style="margin:6px 0 12px"></div>`);
   const ist = $('#ist'), ipb = $('#ipb'), ibtn = $('#imp');
   const ipoll = async () => {
     const s = await (await fetch('api/import')).json();
     ipb.style.width = s.total ? (100 * s.done / s.total) + '%' : s.finished ? '100%' : '0';
     ist.textContent = s.error ? '匯入失敗：' + s.error
-      : s.finished ? `完成：新增 ${s.added} 項，略過 ${s.skipped} 個重複檔`
+      : s.finished ? [s.added && `新增 ${s.added} 項`, s.skipped && `略過 ${s.skipped} 個重複檔`, s.removed && `移除 ${s.removed} 個已不在資料夾的項目`,
+          s.missing && `有 ${s.missing} 個檔案找不到，可能是硬碟沒接好，先不從索引移除`].filter(Boolean).join('，')
       : s.running ? `${s.stage}${s.total ? `　${s.done} / ${s.total}` : ''}` : '';
-    ibtn.disabled = !!s.running;
+    ibtn.disabled = !!s.running; if ($('#rescan')) $('#rescan').disabled = !!s.running;
     if (s.running) setTimeout(ipoll, 1000);
-    else if (s.finished && s.added && !ist.querySelector('button')) {
+    else if (s.finished && (s.added || s.removed) && !ist.querySelector('button')) {
       const r = document.createElement('button'); r.className = 'btn ghost'; r.style.marginTop = '8px';
       r.textContent = '重新整理以顯示新相片'; r.onclick = () => location.reload(); ist.append(document.createElement('br'), r);
     }
@@ -886,6 +887,7 @@ if (D.app) {
     if (!source) { ist.textContent = '先輸入路徑，例如 E:\\DCIM 或 D:\\takeout-xxx.zip'; return; }
     await post('api/import', {source}); ipoll();
   };
+  if ($('#rescan')) $('#rescan').onclick = async () => { await post('api/import', {source: D.lib}); ipoll(); };
   ipoll();
 }
 rerender(false);

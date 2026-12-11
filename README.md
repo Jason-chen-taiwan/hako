@@ -35,6 +35,9 @@ self-contained library. You can browse it by **time**, **people** (local face re
     date range, or a place.
   - Either way the result is a complete library of its own, with its own launcher and a read-only
     HTML page that opens without any server.
+- **Use the folder you already have.** Point Hako at the folder where your photos already live.
+  It indexes them where they are, without copying, moving or renaming anything. Files you add to
+  or delete from that folder later are picked up the next time Hako starts.
 - **Portable.** All paths are stored relative to the library folder. Copy the folder to another drive
   or computer, double-click `開啟相簿.bat`, and it works.
 
@@ -66,6 +69,12 @@ The server only listens on `127.0.0.1`, so other devices on your network cannot 
 5. In the sidebar, use **匯入相片 (Import)**. Paste the path of a Takeout zip, a folder of zips, or a
    photo folder, then wait for it to finish. Faces, places and video copies are processed in the
    same run.
+
+**Already keep your photos in a folder?** At step 4, give that folder (for example
+`D:\My Pictures`) as the library. Hako indexes everything inside it in place and adds only an
+`_index` folder, a launcher and the read-only page. Nothing is copied, moved or renamed. To add more
+photos later, drop them anywhere in that folder. They show up the next time Hako starts, or when you
+press **重新掃描相簿資料夾 (Rescan)**.
 
 The same steps from a terminal:
 
@@ -122,7 +131,15 @@ to a network.
 ## Requirements and platform
 
 - Windows 10 or 11 is tested. The Python code is cross-platform, but the `.bat` launchers are
-  Windows-only. On macOS or Linux, run the commands above directly.
+  Windows-only. On macOS or Linux, install ffmpeg with `brew install ffmpeg` or
+  `sudo apt install ffmpeg`, then run:
+  ```sh
+  python3 -m photomgr --lib ~/Pictures serve
+  # or open a copied library with its own bundled app:
+  PYTHONPATH=/path/to/library/_index/app python3 -m photomgr serve /path/to/library
+  ```
+- Supported files: `.jpg .jpeg .png .heic .heif .gif .webp` photos and `.mp4 .mov .m4v .3gp .avi`
+  videos. RAW files (`.dng`, `.cr2`, `.nef`, …) are not imported yet.
 - Python 3.12+, and ffmpeg/ffprobe on `PATH`.
 - Optional: an NVIDIA GPU for faster video conversion.
 

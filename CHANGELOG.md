@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-12-12
+
+- Use an existing photo folder as the library: files are indexed where they are, never copied or moved.
+- The library folder is rescanned on start (and from a Rescan button): added files appear, files
+  deleted outside the app leave the index. A rescan that finds more than half the files missing
+  changes nothing, in case a drive is not connected.
+- Logo.
+
 ## 0.1.0 — 2026-12-11
 
 First public release.

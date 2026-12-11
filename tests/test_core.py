@@ -192,3 +192,41 @@ def test_library_import_materialize_and_exports(tmp_path):
     env = dict(os.environ, PHOTOMGR_LIBRARY=str(tmp_path / 'lib'), PYTHONPATH=os.getcwd())
     r = subprocess.run([sys.executable, '-c', LIBRARY_SCRIPT, str(tmp_path)], env=env, capture_output=True, text=True)
     assert 'LIBRARY OK' in r.stdout, r.stdout + r.stderr
+
+
+IN_PLACE_SCRIPT = r"""
+import sys
+from pathlib import Path
+from PIL import Image
+from photomgr import importer
+from photomgr.db import LIB, connect
+
+trip = LIB / 'Trips' / 'Kyoto'; trip.mkdir(parents=True)
+Image.new('RGB', (8, 8), 'red').save(trip / 'a.jpg')
+Image.new('RGB', (8, 8), 'blue').save(trip / 'b.jpg')
+(trip / 'a.mov').write_bytes(b'live clip')
+importer.video_meta = lambda p: (None, None, None)
+st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
+assert st['added'] == 3, st
+rows = {r['path']: r for r in connect().execute('SELECT * FROM media')}
+assert set(rows) == {'Trips/Kyoto/a.jpg', 'Trips/Kyoto/b.jpg', 'Trips/Kyoto/a.mov'}, rows
+assert all(r['zip'] == '' for r in rows.values())
+assert rows['Trips/Kyoto/a.mov']['companion_of'] == rows['Trips/Kyoto/a.jpg']['id']
+assert sorted(p.name for p in trip.iterdir()) == ['a.jpg', 'a.mov', 'b.jpg']  # nothing moved
+(LIB / '_index' / 'thumbs').mkdir(parents=True, exist_ok=True)
+Image.new('RGB', (8, 8)).save(LIB / '_index' / 'thumbs' / '1.jpg')  # generated files are never indexed
+st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
+assert st['added'] == 0, st
+(trip / 'b.jpg').unlink()                    # deleted in Explorer
+st = dict(added=0, skipped=0); importer.import_folder(LIB, st)
+assert st.get('removed') == 1, st
+assert connect().execute("SELECT excluded FROM media WHERE path='Trips/Kyoto/b.jpg'").fetchone()[0] == 2
+print('IN PLACE OK')
+"""
+
+
+def test_existing_folder_is_indexed_in_place(tmp_path):
+    import os, subprocess, sys
+    env = dict(os.environ, PHOTOMGR_LIBRARY=str(tmp_path / 'lib'), PYTHONPATH=os.getcwd())
+    r = subprocess.run([sys.executable, '-c', IN_PLACE_SCRIPT], env=env, capture_output=True, text=True)
+    assert 'IN PLACE OK' in r.stdout, r.stdout + r.stderr

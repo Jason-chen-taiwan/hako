@@ -137,22 +137,33 @@ def export_state():
 IMPORT = {}
 
 
-@app.post('/api/import')
-def start_import(body: dict = Body(...)):
-    if IMPORT.get('running') or STATE.get('running'):
-        raise HTTPException(409, '匯入或匯出進行中')
+def run_import(source):
     IMPORT.clear()
     IMPORT.update(running=True, stage='準備中', done=0, total=0, added=0, skipped=0)
 
     def job():
         try:
-            importer.run(body['source'].strip().strip('"'), IMPORT)
+            importer.run(source, IMPORT)
             IMPORT['finished'] = True
         except Exception as e:
             IMPORT['error'] = str(e)
         IMPORT['running'] = False
 
     threading.Thread(target=job, daemon=True).start()
+
+
+@app.on_event('startup')
+def scan_library():
+    # Photos put into the library folder by hand (or the folder someone already had) show up on start.
+    if LIB:
+        run_import(str(LIB))
+
+
+@app.post('/api/import')
+def start_import(body: dict = Body(...)):
+    if IMPORT.get('running') or STATE.get('running'):
+        raise HTTPException(409, '匯入或匯出進行中')
+    run_import(body['source'].strip().strip('"'))
 
 
 @app.get('/api/import')

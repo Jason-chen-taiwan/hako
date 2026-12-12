@@ -79,12 +79,14 @@ def assign_clusters(con, media_ids=()):
 
 
 def run():
-    FACES.mkdir(parents=True, exist_ok=True)
-    det = cv2.FaceDetectorYN.create('onnx', model(YUNET), EMPTY, (320, 320), 0.9)
-    rec = cv2.FaceRecognizerSF.create('onnx', model(SFACE), EMPTY)
     con = connect()
     rows = con.execute("SELECT id, zip, path FROM media "
                        "WHERE kind='photo' AND faces_done=0 AND error IS NULL").fetchall()
+    if not rows:
+        return  # nothing new: skip loading models and re-clustering on every start
+    FACES.mkdir(parents=True, exist_ok=True)
+    det = cv2.FaceDetectorYN.create('onnx', model(YUNET), EMPTY, (320, 320), 0.9)
+    rec = cv2.FaceRecognizerSF.create('onnx', model(SFACE), EMPTY)
     for i, r in enumerate(rows):
         try:
             im = load_image(read_member(r['zip'], r['path']), r['path'])

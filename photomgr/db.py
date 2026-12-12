@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS album_item(
 # columns added after the first release; ALTERed into existing DBs by connect()
 MEDIA_EXTRA = {'fav': 'INTEGER NOT NULL DEFAULT 0', 'archived': 'INTEGER NOT NULL DEFAULT 0', 'caption': 'TEXT',
               'web': 'INTEGER NOT NULL DEFAULT 0',
-              'slow': 'REAL',  # slow-motion playback rate; NULL = not checked, 0 = normal speed
+              'slow': 'REAL',
+              'aspect': 'REAL',  # thumbnail width/height, saved so the page loads without opening thumbs  # slow-motion playback rate; NULL = not checked, 0 = normal speed
               'origin': 'TEXT'}  # Takeout path a library file came from; stops re-imports
 
 

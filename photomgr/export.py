@@ -46,18 +46,13 @@ def person_names(con):
     return {k: sorted(v) for k, v in out.items()}
 
 
-_aspect = {}
-
-
 def aspect(mid):
-    # thumbnail width/height, cached per process; drives the justified photo grid
-    if mid not in _aspect:
-        try:
-            with Image.open(THUMBS / f'{mid}.jpg') as im:
-                _aspect[mid] = round(im.width / im.height, 3)
-        except OSError:
-            _aspect[mid] = 1
-    return _aspect[mid]
+    # thumbnail width/height; drives the justified photo grid. Read once, then stored in media.aspect.
+    try:
+        with Image.open(THUMBS / f'{mid}.jpg') as im:
+            return round(im.width / im.height, 3)
+    except OSError:
+        return None  # no thumb yet: show square now, measure next time
 
 
 def build_data(con, app_mode):
@@ -70,13 +65,16 @@ def build_data(con, app_mode):
     live = {r[0]: r[1] for r in con.execute("SELECT companion_of, id FROM media WHERE companion_of IS NOT NULL AND kind='video'")}
     raws = {r[0]: r[1] for r in con.execute("SELECT companion_of, id FROM media WHERE companion_of IS NOT NULL AND kind='photo'")}
     webs = dict(con.execute("SELECT id, web FROM media WHERE kind='video'").fetchall())
-    items = []
+    items, measured = [], []
     for r in con.execute('SELECT * FROM media WHERE companion_of IS NULL AND error IS NULL'
                          + (' AND excluded < 2' if app_mode else ' AND excluded = 0') + ' ORDER BY taken_at'):
         it = {'id': r['id'], 'k': r['kind'][0], 't': r['taken_at'], 'lat': r['lat'], 'lon': r['lon'],
               'pl': r['place'], 'ppl': sorted(ppl[r['id']]), 'x': r['excluded'], 'src': src(r['id']),
-              'a': aspect(r['id']), 'n': r['name'], 's': r['size'],
+              'a': r['aspect'] or 1, 'n': r['name'], 's': r['size'],
               'f': r['fav'], 'ar': r['archived'], 'c': r['caption']}
+        if r['aspect'] is None and (a := aspect(r['id'])):
+            it['a'] = a
+            measured.append((a, r['id']))
         if r['slow']:
             it['sl'] = r['slow']
         if r['id'] in raws and src(raws[r['id']]):
@@ -89,6 +87,9 @@ def build_data(con, app_mode):
             if r['id'] in live and webs.get(live[r['id']]) == 2:
                 it['lpv'] = f"_index/web/{live[r['id']]}.mp4"
         items.append(it)
+    if measured:
+        with con:
+            con.executemany('UPDATE media SET aspect=? WHERE id=?', measured)
     people = [dict(r) for r in con.execute(
         'SELECT id, name, hidden FROM person' + ('' if app_mode else ' WHERE name IS NOT NULL AND hidden = 0'))]
     shown = {it['id'] for it in items}

@@ -230,6 +230,17 @@ assert st.get('removed') == 1, st
 rows = {r['path']: r for r in connect().execute('SELECT * FROM media')}
 assert rows['Trips/Kyoto/a.jpg']['excluded'] == 2
 assert (trip / 'a.mov').exists() and rows['Trips/Kyoto/a.mov']['companion_of'] is None  # still on disk: kept
+import io, zipfile                           # a plain zip (Drive folder download) imports like a folder
+for m in (importer.places, importer.thumbs, importer.faces, importer.webvideo):
+    m.run = lambda: None
+importer.library.write_viewer = lambda: None
+buf = io.BytesIO(); Image.new('RGB', (8, 8), 'green').save(buf, 'JPEG')
+zp = LIB.parent / 'drive.zip'
+with zipfile.ZipFile(zp, 'w') as z:
+    z.writestr('Trip/z.jpg', buf.getvalue())
+st = {}; importer.run(zp, st)
+assert st['added'] == 1, st
+assert [p.name for p in LIB.rglob('z.jpg')] == ['z.jpg'], list(LIB.rglob('*'))
 print('IN PLACE OK')
 """
 

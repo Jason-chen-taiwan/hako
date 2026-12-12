@@ -10,7 +10,10 @@ someone already keeps their photos in.
 """
 import io
 import json
+import shutil
 import subprocess
+import tempfile
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -193,12 +196,27 @@ def import_takeout(zips, state):
     state['done'] = len(zips)
 
 
+def is_takeout(zp):
+    with zipfile.ZipFile(zp) as z:
+        return any(n.startswith('Takeout/') for n in z.namelist())
+
+
 def run(src, state):
     src = Path(src)
     if not src.exists():
         raise FileNotFoundError(f'找不到 {src}')
-    state.update(added=0, skipped=0)
     zips = takeout_zips(src)
+    if zips == [src] and not is_takeout(src):
+        # a plain zip (e.g. a Google Drive folder download): unpack outside the library, import as a folder
+        tmp = Path(tempfile.mkdtemp(prefix='photomgr-'))
+        try:
+            state['stage'] = '解壓縮'
+            with zipfile.ZipFile(src) as z:
+                z.extractall(tmp)  # zipfile drops absolute paths and '..'
+            return run(tmp, state)  # the files are copied into the library before tmp goes
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    state.update(added=0, skipped=0)
     import_takeout(zips, state) if zips else import_folder(src, state)
     steps = [('辨識地點', places.run), ('複製到相簿資料夾', lambda: library.materialize(state)),
              ('產生縮圖', thumbs.run), ('辨識人臉', faces.run), ('轉換影片', webvideo.run),

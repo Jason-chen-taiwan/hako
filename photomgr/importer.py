@@ -96,9 +96,14 @@ def video_meta(path):
     except Exception:
         return None, None, None
     ts = None
-    if tags.get('creation_time'):
+    # Apple's creationdate is the capture moment with its offset; creation_time can be the export time
+    when = tags.get('com.apple.quicktime.creationdate') or tags.get('creation_time')
+    if when:
         try:
-            ts = int(datetime.fromisoformat(tags['creation_time'].replace('Z', '+00:00')).timestamp())
+            t = datetime.fromisoformat(when.replace('Z', '+00:00'))
+            if tags.get('encoder', '').startswith('DJI'):
+                t = t.replace(tzinfo=None)  # DJI cameras write local clock time but mark it UTC
+            ts = int(t.timestamp())
         except ValueError:
             pass
     lat, lon = iso6709(tags.get('com.apple.quicktime.location.iso6709') or tags.get('location'))
